@@ -1,0 +1,132 @@
+"""
+Runs the simulation: calls physics.step() over and over and records every step.
+
+You don't need to edit this file -- the physics lives in physics.py.
+"""
+
+import math
+import traceback
+
+import pandas as pd
+
+import physics
+
+STATE_KEYS = ("x", "y", "vx", "vy")
+COLUMNS = ["t", "x", "y", "vx", "vy", "speed", "kinetic_energy", "potential_energy", "total_energy"]
+
+# The ball counts as "at rest" when it sits this close to the floor, this slowly,
+# for this many steps in a row.
+REST_HEIGHT = 0.001  # m
+REST_SPEED = 0.05  # m/s
+REST_STEPS = 50
+
+
+class PhysicsError(Exception):
+    """A problem in the student's physics code, explained in plain words."""
+
+    def __init__(self, message, line=None):
+        super().__init__(message)
+        self.message = message
+        self.line = line
+
+
+def make_params(planet, ball, surface):
+    """Combine the planet, ball, and surface constants into the params dict for physics.step()."""
+    return {
+        "g": planet["g"],
+        "air_density": planet["air_density"],
+        "mass": ball["mass"],
+        "radius": ball["radius"],
+        "drag_coefficient": ball["drag_coefficient"],
+        "restitution": ball["restitution"] * surface["restitution_factor"],
+        "surface_friction": surface["surface_friction"],
+    }
+
+
+def _crash_line(exc):
+    """Line number of the crash, preferring a line inside physics.py."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    in_physics = [f for f in frames if f.filename.endswith("physics.py")]
+    frame = (in_physics or frames)[-1]
+    return frame.lineno
+
+
+def _call_step(step_fn, state, params, dt, t):
+    try:
+        new = step_fn(dict(state), params, dt)
+    except Exception as exc:  # noqa: BLE001 -- any crash in student code becomes a friendly message
+        line = _crash_line(exc)
+        raise PhysicsError(
+            f"Your step() function crashed on line {line} of physics.py "
+            f"(at t = {t:.4f} s): {type(exc).__name__}: {exc}",
+            line,
+        ) from exc
+
+    if not isinstance(new, dict):
+        raise PhysicsError(
+            f"step() must return a dictionary with x, y, vx, vy, but it returned {type(new).__name__} "
+            "(did you forget the return line?)."
+        )
+    missing = [k for k in STATE_KEYS if k not in new]
+    if missing:
+        raise PhysicsError(f"step() returned a dictionary that is missing: {', '.join(missing)}.")
+    for k in STATE_KEYS:
+        value = new[k]
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise PhysicsError(
+                f"step() returned {k} = {value!r} at t = {t:.4f} s, which is not a number the "
+                "simulation can use (it may be infinite or NaN -- check for dividing by zero)."
+            )
+    return {k: float(new[k]) for k in STATE_KEYS}
+
+
+def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.0, step_fn=None):
+    """
+    Run the simulation and return a table (pandas DataFrame) with one row per time step.
+
+    Stops at `duration` seconds, or earlier if the ball comes to rest.
+    """
+    if step_fn is None:
+        step_fn = physics.step  # looked up now, so a reloaded physics module is used
+
+    m, g = params["mass"], params["g"]
+    state = {"x": 0.0, "y": float(drop_height), "vx": float(horizontal_speed), "vy": 0.0}
+    rows = {c: [] for c in COLUMNS}
+
+    def record(t, s):
+        speed = math.hypot(s["vx"], s["vy"])
+        ke = 0.5 * m * speed**2
+        pe = m * g * s["y"]
+        for col, val in zip(COLUMNS, (t, s["x"], s["y"], s["vx"], s["vy"], speed, ke, pe, ke + pe)):
+            rows[col].append(val)
+        return speed
+
+    record(0.0, state)
+    n_steps = int(round(duration / dt))
+    resting = 0
+    for i in range(1, n_steps + 1):
+        t = i * dt
+        state = _call_step(step_fn, state, params, dt, t)
+        speed = record(t, state)
+        if state["y"] <= REST_HEIGHT and speed < REST_SPEED:
+            resting += 1
+            if resting >= REST_STEPS:
+                break
+        else:
+            resting = 0
+
+    return pd.DataFrame(rows, columns=COLUMNS)
+
+
+def find_bounce_peaks(df, min_height=0.001):
+    """Highest point reached between each pair of floor contacts (not counting the first drop)."""
+    peaks = []
+    current = None  # None until the first floor contact
+    for y in df["y"]:
+        if y <= 1e-9:
+            if current is not None and current >= min_height:
+                peaks.append(current)
+            current = 0.0
+        elif current is not None:
+            current = max(current, y)
+    return peaks  # a bounce still in the air when the run ended is left out (its peak may be incomplete)
