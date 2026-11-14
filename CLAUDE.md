@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A Streamlit bouncing-ball simulator built for a school physics project. A student who is still learning Python writes the physics in `physics.py`. Everything else is framework that exists so they never have to touch it. Design and plan: `docs/superpowers/specs/` and `docs/superpowers/plans/`.
+
+## Commands
+
+```bash
+uv sync                                                       # create .venv from pyproject.toml + uv.lock
+uv run streamlit run app.py                                   # run the app
+uv run pytest                                                 # all tests
+uv run pytest tests/test_simulate.py::test_stops_at_rest -v   # a single test
+uv add <pkg>   /   uv add --dev <pkg>                         # add a runtime / dev dependency
+```
+
+Python and dependencies are managed with uv only (no `requirements.txt`). The Python version is pinned in `.python-version`. pytest settings live in `pyproject.toml`, which sets `pythonpath = ["."]` so tests can import the root modules. The project is an app, not a package (`package = false`).
+
+## Ground rules
+
+- **`physics.py` belongs to the student.** Don't change its physics (for example, don't add the air drag that its TODO describes) unless asked. When you do edit it, keep it beginner-readable: plain functions, no classes, no numpy, no imports beyond `math`, and comments explaining each step.
+- `tests/test_physics.py` pins the *starter* physics (gravity plus a clamped bounce). When the student deliberately changes the physics, some of these tests are expected to fail; the README tells them so.
+- Only `app.py` imports Streamlit, and `physics.py` imports nothing from the project.
+
+## Architecture
+
+Data flows one way: `app.py` → `simulate.py` → `physics.step()` → a pandas DataFrame → `plots.py` → Plotly figures.
+
+### The `physics.py` contract
+
+- `step(state, params, dt) -> dict` returns a new state dict with keys `x, y, vx, vy`, in SI units.
+- **`y` is the height of the bottom of the ball**, not its centre. `y = 0` means it is touching the floor.
+- `params` keys are `g, mass, radius, restitution, drag_coefficient, air_density, surface_friction`. `simulate.make_params` builds this dict from the planet, ball and surface presets. Effective restitution = ball restitution × the surface's `restitution_factor`.
+- `predicted_bounce_heights(params, initial_height, count)` is optional. If it exists, the app's Bounces tab plots it against the simulation.
+
+### Picking up the student's edits
+
+On every Run, `app.py` calls `importlib.reload(physics)`. `run_simulation` then looks up `physics.step` at call time, rather than binding it at import, so edits are picked up without restarting the app. Keep that late lookup if you refactor.
+
+### Turning crashes into friendly errors
+
+All problems in student code reach the UI as `simulate.PhysicsError(message, line)`. Streamlit must never show a raw traceback.
+
+- `_call_step` checks the returned state: it must be a dict, have every key, and hold only finite numbers.
+- `_physics_crash_line` drops traceback frames whose path equals `simulate.py`'s own `__file__`. It compares the exact path because `tests/test_simulate.py` also ends in `simulate.py`.
+- If no frames are left, the call itself failed (wrong signature), so the error has `line=None` and a hint about the correct signature.
+- `app.run()` also catches `SyntaxError` from the reload, and clears the previous results before every run.
+
+### Stopping and finding bounces
+
+- A run stops at `duration`, or once the ball has been at rest (`y ≤ 1 mm` and speed < 0.05 m/s) for 50 consecutive steps.
+- `find_bounce_peaks` detects a bounce by `vy` flipping from negative to non-negative. It does not check for `y == 0`, so it keeps working however the student handles the floor.
+
+### Performance limits
+
+A run can have 600k rows (dt 0.0001 s for 60 s).
+
+- Every figure goes through `plots.downsample` (at most 2000 points per line).
+- The animation is capped at 300 frames.
+- The CSV is built once in `run()` and stored in session state. Don't call `to_csv` during rendering, because Streamlit reruns the whole script on every widget change.
+
+### Streamlit state
+
+| Session state key | Holds |
+|---|---|
+| `current` | The latest run: label, df, params, csv, bounce peaks |
+| `kept` | A list of `(label, df)` used for the comparison overlays |
+| `run_count` | The counter for run numbers |
+
+- Labels start with `Run N:`, and kept runs are de-duplicated by label. That number is what keeps two runs with identical sidebar values (for example, a `physics.py` edit between runs) as separate lines.
+- Preset number inputs use the widget key `f"{key}_{preset_name}_{field}"`, so switching a preset refills its boxes.
+- Use `width="stretch"`, never `use_container_width`. `tests/test_app.py` enforces this.
+
+## Tests
+
+- UI tests use `streamlit.testing.v1.AppTest.from_file("../app.py")`. The path is relative to the test file.
+- `app.py` guards `main()` with `if __name__ == "__main__"` so that tests can import `run_label`. Streamlit runs scripts as `__main__`, so the guard doesn't stop the app.
+- To simulate broken student code, tests monkeypatch `importlib.reload` to a no-op and replace `physics.step`.
