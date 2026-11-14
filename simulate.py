@@ -6,10 +6,17 @@ You don't need to edit this file -- the physics lives in physics.py.
 
 import math
 import traceback
+from collections.abc import Callable
 
 import pandas as pd
 
 import physics
+
+# The ball's state (x, y, vx, vy) and the physics constants are plain dicts of numbers.
+State = dict[str, float]
+Params = dict[str, float]
+# step() is student code: it may take the wrong arguments or return anything, so _call_step checks it.
+StepFn = Callable[..., object]
 
 STATE_KEYS = ("x", "y", "vx", "vy")
 COLUMNS = ["t", "x", "y", "vx", "vy", "speed", "kinetic_energy", "potential_energy", "total_energy"]
@@ -24,13 +31,13 @@ REST_STEPS = 50
 class PhysicsError(Exception):
     """A problem in the student's physics code, explained in plain words."""
 
-    def __init__(self, message, line=None):
+    def __init__(self, message: str, line: int | None = None) -> None:
         super().__init__(message)
         self.message = message
         self.line = line
 
 
-def make_params(planet, ball, surface):
+def make_params(planet: dict[str, float], ball: dict[str, float], surface: dict[str, float]) -> Params:
     """Combine the planet, ball, and surface constants into the params dict for physics.step()."""
     return {
         "g": planet["g"],
@@ -46,7 +53,7 @@ def make_params(planet, ball, surface):
 SIGNATURE_HINT = "It must be defined as:  def step(state, params, dt):"
 
 
-def _physics_crash_line(exc):
+def _physics_crash_line(exc: BaseException) -> int | None:
     """Line number in physics.py where the crash happened, or None if it didn't happen inside physics.py."""
     frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename != __file__]
     if not frames:
@@ -55,15 +62,13 @@ def _physics_crash_line(exc):
     return (in_physics or frames)[-1].lineno
 
 
-def _call_step(step_fn, state, params, dt, t):
+def _call_step(step_fn: StepFn, state: State, params: Params, dt: float, t: float) -> State:
     try:
         new = step_fn(dict(state), params, dt)
     except Exception as exc:  # noqa: BLE001 -- any crash in student code becomes a friendly message
         line = _physics_crash_line(exc)
         if line is None:
-            raise PhysicsError(
-                f"step() could not be called: {type(exc).__name__}: {exc}. {SIGNATURE_HINT}"
-            ) from exc
+            raise PhysicsError(f"step() could not be called: {type(exc).__name__}: {exc}. {SIGNATURE_HINT}") from exc
         raise PhysicsError(
             f"Your step() function crashed on line {line} of physics.py "
             f"(at t = {t:.4f} s): {type(exc).__name__}: {exc}",
@@ -88,7 +93,14 @@ def _call_step(step_fn, state, params, dt, t):
     return {k: float(new[k]) for k in STATE_KEYS}
 
 
-def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.0, step_fn=None):
+def run_simulation(
+    params: Params,
+    drop_height: float,
+    horizontal_speed: float,
+    dt: float = 0.001,
+    duration: float = 10.0,
+    step_fn: StepFn | None = None,
+) -> pd.DataFrame:
     """
     Run the simulation and return a table (pandas DataFrame) with one row per time step.
 
@@ -101,13 +113,13 @@ def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.
 
     m, g = params["mass"], params["g"]
     state = {"x": 0.0, "y": float(drop_height), "vx": float(horizontal_speed), "vy": 0.0}
-    rows = {c: [] for c in COLUMNS}
+    rows: dict[str, list[float]] = {c: [] for c in COLUMNS}
 
-    def record(t, s):
+    def record(t: float, s: State) -> float:
         speed = math.hypot(s["vx"], s["vy"])
         ke = 0.5 * m * speed**2
         pe = m * g * s["y"]
-        for col, val in zip(COLUMNS, (t, s["x"], s["y"], s["vx"], s["vy"], speed, ke, pe, ke + pe)):
+        for col, val in zip(COLUMNS, (t, s["x"], s["y"], s["vx"], s["vy"], speed, ke, pe, ke + pe), strict=True):
             rows[col].append(val)
         return speed
 
@@ -128,17 +140,17 @@ def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
-def find_bounce_peaks(df, min_height=0.001):
+def find_bounce_peaks(df: pd.DataFrame, min_height: float = 0.001) -> list[float]:
     """
     Highest point reached between each pair of bounces (not counting the first drop).
 
     A bounce is where the vertical velocity flips from downward to upward, so this works
     however physics.py handles the floor.
     """
-    peaks = []
-    current = None  # None until the first bounce
-    prev_vy = None
-    for y, vy in zip(df["y"], df["vy"]):
+    peaks: list[float] = []
+    current: float | None = None  # None until the first bounce
+    prev_vy: float | None = None
+    for y, vy in zip(df["y"], df["vy"], strict=True):
         if prev_vy is not None and prev_vy < 0 <= vy:
             if current is not None and current >= min_height:
                 peaks.append(current)

@@ -1,4 +1,4 @@
-from presets import PLANETS, BALLS, SURFACES
+from presets import BALLS, PLANETS, SURFACES
 
 
 def test_preset_keys():

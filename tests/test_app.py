@@ -156,7 +156,10 @@ def test_presets_only_by_default():
     at = _app()
     # Only the Start / simulation-settings boxes; preset values are shown as summaries.
     assert [n.label for n in at.number_input] == [
-        "Drop height (m)", "Horizontal speed (m/s)", "Duration (s)", "Time step (s)"
+        "Drop height (m)",
+        "Horizontal speed (m/s)",
+        "Duration (s)",
+        "Time step (s)",
     ]
     assert any("g 9.81 m/s²" in c.value for c in at.sidebar.caption)
 

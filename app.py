@@ -5,6 +5,10 @@ Start it with:   streamlit run app.py
 You don't need to edit this file -- the physics lives in physics.py.
 """
 
+# Type hints are never evaluated while the app runs, so a stale imported module (e.g. after
+# switching git branches with the app running) can't break the page on a missing type alias.
+from __future__ import annotations
+
 import importlib
 
 import streamlit as st
@@ -15,23 +19,29 @@ import presets
 import simulate
 
 # (label, key in the preset dict, step, number format, short name for the summary line, unit)
-PLANET_FIELDS = [
+Field = tuple[str, str, float, str, str, str]
+# (title, widget key, preset dict, fields)
+Group = tuple[str, str, dict[str, dict[str, float]], list[Field]]
+# (ball, surface, planet) names, each possibly tagged " (custom)"
+Names = tuple[str, str, str]
+
+PLANET_FIELDS: list[Field] = [
     ("g (m/s²)", "g", 0.01, "%.2f", "g", " m/s²"),
     ("Air density (kg/m³)", "air_density", 0.001, "%.3f", "air", " kg/m³"),
 ]
-BALL_FIELDS = [
+BALL_FIELDS: list[Field] = [
     ("Mass (kg)", "mass", 0.001, "%.4f", "mass", " kg"),
     ("Radius (m)", "radius", 0.001, "%.4f", "radius", " m"),
     ("Restitution (bounciness, 0–1)", "restitution", 0.01, "%.2f", "e", ""),
     ("Drag coefficient", "drag_coefficient", 0.01, "%.2f", "Cd", ""),
 ]
-SURFACE_FIELDS = [
+SURFACE_FIELDS: list[Field] = [
     ("Surface restitution factor", "restitution_factor", 0.01, "%.2f", "e ×", ""),
     ("Surface friction (0–1)", "surface_friction", 0.01, "%.2f", "friction", ""),
 ]
 
 
-def preset_groups():
+def preset_groups() -> list[Group]:
     """(title, widget key, preset dict, fields) for each preset dropdown, read fresh so presets.py edits show up."""
     return [
         ("Planet", "planet", presets.PLANETS, PLANET_FIELDS),
@@ -40,7 +50,9 @@ def preset_groups():
     ]
 
 
-def run_label(run_number, params, drop_height, horizontal_speed, dt, names):
+def run_label(
+    run_number: int, params: simulate.Params, drop_height: float, horizontal_speed: float, dt: float, names: Names
+) -> str:
     """
     A label for the graphs, e.g. 'Run 3: Tennis ball / Grass / Earth — g=9.81, e=0.45, h=2 m, vx=0 m/s, dt=0.001'.
 
@@ -53,24 +65,24 @@ def run_label(run_number, params, drop_height, horizontal_speed, dt, names):
     )
 
 
-def preset_summary(values, fields):
+def preset_summary(values: dict[str, float], fields: list[Field]) -> str:
     """One line showing a preset's numbers, e.g. 'g 9.81 m/s² · air 1.225 kg/m³'."""
     return " · ".join(f"{short} {fmt % values[field]}{unit}" for _, field, _, fmt, short, unit in fields)
 
 
-def custom_key(group_key, preset_name, field):
+def custom_key(group_key: str, preset_name: str, field: str) -> str:
     # The key includes the preset name, so picking a new preset refills the boxes.
     return f"{group_key}_{preset_name}_{field}"
 
 
-def reset_custom(chosen):
+def reset_custom(chosen: dict[str, str]) -> None:
     """Put the custom boxes back to the chosen presets' values."""
     for _, key, _, fields in preset_groups():
         for _, field, *_ in fields:
             st.session_state.pop(custom_key(key, chosen[key], field), None)
 
 
-def custom_inputs(chosen):
+def custom_inputs(chosen: dict[str, str]) -> dict[str, dict[str, float]]:
     """Editable boxes for every value, pre-filled from the chosen presets."""
     values = {}
     with st.sidebar.container(border=True):
@@ -89,11 +101,13 @@ def custom_inputs(chosen):
                 )
                 for label, field, step, fmt, _, _ in fields
             }
-        st.button("Reset to presets", icon=":material/restart_alt:", on_click=reset_custom, args=(chosen,), width="stretch")
+        st.button(
+            "Reset to presets", icon=":material/restart_alt:", on_click=reset_custom, args=(chosen,), width="stretch"
+        )
     return values
 
 
-def sidebar():
+def sidebar() -> tuple[simulate.Params, Names, float, float, float, float]:
     custom = st.session_state.get("custom", False)  # the toggle sits below the dropdowns
 
     st.sidebar.subheader("Presets")
@@ -125,15 +139,13 @@ def sidebar():
     vx = st.sidebar.number_input("Horizontal speed (m/s)", value=0.0, step=0.1)
     with st.sidebar.expander("Simulation settings", icon=":material/settings:"):
         duration = st.number_input("Duration (s)", min_value=0.1, max_value=60.0, value=10.0, step=1.0)
-        dt = st.number_input(
-            "Time step (s)", min_value=0.0001, max_value=0.05, value=0.001, step=0.0001, format="%.4f"
-        )
+        dt = st.number_input("Time step (s)", min_value=0.0001, max_value=0.05, value=0.001, step=0.0001, format="%.4f")
 
     params = simulate.make_params(values["planet"], values["ball"], values["surface"])
     return params, (names["ball"], names["surface"], names["planet"]), drop, vx, duration, dt
 
 
-def run(params, names, drop, vx, duration, dt):
+def run(params: simulate.Params, names: Names, drop: float, vx: float, duration: float, dt: float) -> None:
     """Run the simulation and store the result, or show a friendly error."""
     st.session_state.pop("current", None)  # never leave an old run on screen under a new error
     try:
@@ -174,7 +186,7 @@ def run(params, names, drop, vx, duration, dt):
     }
 
 
-def results():
+def results() -> None:
     current = st.session_state.get("current")
     if current is None:
         st.info("Pick your settings in the sidebar, then press **Run**.")
@@ -192,9 +204,9 @@ def results():
     kept = st.session_state["kept"]
     ball, surface, planet = current["names"]
     with st.container(horizontal=True):
-        if st.button("Keep for comparison", icon=":material/push_pin:"):
-            if all(label != current["label"] for label, _ in kept):
-                kept.append((current["label"], df))
+        already_kept = any(label == current["label"] for label, _ in kept)
+        if st.button("Keep for comparison", icon=":material/push_pin:") and not already_kept:
+            kept.append((current["label"], df))
         if st.button("Clear comparisons", icon=":material/delete_sweep:"):
             kept.clear()
         st.download_button(
@@ -233,7 +245,7 @@ def results():
             st.info("The ball didn't complete any bounces in this run.")
 
 
-def main():
+def main() -> None:
     st.set_page_config(page_title="Bouncing ball simulator", page_icon=":material/sports_baseball:", layout="wide")
     st.title("Bouncing ball simulator")
     st.session_state.setdefault("kept", [])

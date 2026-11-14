@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from physics import step, predicted_bounce_heights
+from physics import predicted_bounce_heights, step
 
 P = {
     "g": 9.81,
