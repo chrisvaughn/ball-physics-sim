@@ -26,7 +26,7 @@ Python and dependencies are managed with uv only (no `requirements.txt`). The Py
 - `presets.py` deliberately has one entry per dict (Earth, Tennis ball, Concrete). Researching more values is part of the student's project, so don't add presets back, and don't write tests that pin the full list.
 - `tests/test_physics.py` pins the *starter* physics (gravity plus a clamped bounce, with the upgrades as no-ops). When the student deliberately changes the physics, some of these tests are expected to fail; the README tells them so.
 - Only `app.py` imports Streamlit, and `physics.py` imports nothing from the project.
-- The framework files (`app.py`, `simulate.py`, `plots.py`) are fully type-hinted, and `ty` must pass. `physics.py` and `presets.py` stay unannotated so they're easier for a beginner to read. `simulate.StepFn` is deliberately `Callable[..., object]`, because student code is untrusted and `_call_step` validates it.
+- The framework files (`app.py`, `simulate.py`, `plots.py`) are fully type-hinted, and `ty` must pass. `physics.py` and `presets.py` are type-hinted too, using only built-in types (`dict`, `float`, `list[float]`, ...) and no imports or aliases, so a beginner can read them. `physics.py`'s header explains what the hints mean. Keep new student-facing code to that same simple style. `simulate.StepFn` is deliberately `Callable[..., object]`, because student code is untrusted and `_call_step` validates it.
 - `physics.py` keeps `import math  # noqa: F401` on purpose, for the student's upgrades.
 
 ## Architecture
