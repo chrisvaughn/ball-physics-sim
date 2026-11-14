@@ -5,6 +5,10 @@ Start it with:   streamlit run app.py
 You don't need to edit this file -- the physics lives in physics.py.
 """
 
+# Type hints are never evaluated while the app runs, so a stale imported module (e.g. after
+# switching git branches with the app running) can't break the page on a missing type alias.
+from __future__ import annotations
+
 import importlib
 
 import streamlit as st
