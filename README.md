@@ -10,34 +10,30 @@ equations.
 
 ## One-time setup
 
-You need **Python 3.10 or newer**. Check with `python --version` (on a Mac,
-use `python3`). If you don't have it, get it from https://www.python.org/downloads/.
-
-Open a terminal in this folder, then:
+This project uses **uv**, which installs the right version of Python and
+everything else for you. Install uv once:
 
 **Windows (PowerShell)**
 ```
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
 **Mac / Linux**
 ```
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
+
+Then close and reopen your terminal so it can find `uv`.
 
 ## Running it
 
-Each time you open a new terminal, activate the environment first (the
-second line above), then:
+Open a terminal in this folder and run:
 
 ```
-streamlit run app.py
+uv run streamlit run app.py
 ```
 
+The first time, uv downloads Python and the libraries (this takes a minute).
 Your browser opens the app. Press **Ctrl+C** in the terminal to stop it.
 
 ## Using the app
@@ -82,7 +78,7 @@ line.
 
 ## Tests (optional)
 
-`pytest` runs automatic checks that the simulator works (for example, that
+`uv run pytest` runs automatic checks that the simulator works (for example, that
 a dropped ball takes √(2h/g) seconds to hit the floor). If you change the
 physics on purpose, some tests may fail, which is expected.
 
