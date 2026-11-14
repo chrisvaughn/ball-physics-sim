@@ -62,7 +62,8 @@ The app calls `step(state, params, dt)` thousands of times. Each call gets:
 - `dt`: the tiny slice of time to move forward (seconds)
 
 It returns the ball's new `state`. The starter version has gravity and a
-simple bounce. To change it, **edit, save, and press Run again**. You don't
+floor, but no bounce: the ball drops and stops. Your first job is to fill in
+`bounce()` so it bounces. To change it, **edit, save, and press Run again**. You don't
 need to restart the app. If your code has a mistake, the app tells you which
 line.
 
