@@ -66,14 +66,21 @@ line.
 
 ## Experiments to try
 
-1. **Add air drag.** Follow the `TODO` in `physics.py`. Compare a ping-pong
-   ball with and without drag, and see how the Energy graph changes.
-2. **Time step.** Run the same drop with time steps of 0.0001, 0.001, and
+1. **Research your presets.** `presets.py` starts with one planet, one ball,
+   and one surface. Look up real values for more (and note your sources), then
+   add them. Better still, measure a ball's restitution yourself: drop it and
+   film the bounce.
+2. **Upgrade the physics.** `physics.py` has three optional upgrades that do
+   nothing until you fill them in: `air_drag()` (with a wind bonus),
+   `buoyancy()`, and `bounce_restitution()` (bounciness that depends on how
+   hard the ball hits). Do one at a time, and keep a run from before and after
+   for comparison. Which ones make a real difference, and for which balls?
+3. **Time step.** Run the same drop with time steps of 0.0001, 0.001, and
    0.01 s and keep each for comparison. Does the answer change? Why?
-3. **Surfaces.** Drop a tennis ball on concrete, wood, grass, and carpet.
-4. **Planets.** The same drop on Earth, the Moon, and Mars. How do the
-   bounce times compare?
-5. **Theory vs. simulation.** Check the Bounces tab. Where does your
+4. **Surfaces.** Once you've added some, drop the same ball on each surface.
+5. **Planets.** Add the Moon and Mars, then compare the same drop on each.
+   How do the bounce times compare?
+6. **Theory vs. simulation.** Check the Bounces tab. Where does your
    prediction match, and where (and why) does it stop matching once you add drag?
 
 ## Tests (optional)
@@ -87,7 +94,7 @@ physics on purpose, some tests may fail, which is expected.
 | File | What it does |
 |------|--------------|
 | `physics.py` | **Your physics.** `step()` and `predicted_bounce_heights()` |
-| `presets.py` | The planet, ball, and surface numbers. Edit or add your own |
+| `presets.py` | The planet, ball, and surface numbers. Starts with one of each: research and add your own |
 | `simulate.py` | Calls `step()` over and over and records the results |
 | `plots.py` | Draws the graphs and the animation |
 | `app.py` | The app's screen |

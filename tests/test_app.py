@@ -86,7 +86,7 @@ def test_keep_for_comparison_overlays_runs():
     _click_run(at)
     next(b for b in at.button if b.label == "Keep for comparison").click()
     at.run()
-    at.selectbox(key="surface").set_value("Grass")
+    at.number_input(key="ball_Tennis ball_restitution").set_value(0.5)
     at.run()
     _click_run(at)
     assert len(at.session_state["kept"]) == 1
