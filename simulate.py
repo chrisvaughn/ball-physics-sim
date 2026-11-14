@@ -43,19 +43,27 @@ def make_params(planet, ball, surface):
     }
 
 
-def _crash_line(exc):
-    """Line number of the crash, preferring a line inside physics.py."""
-    frames = traceback.extract_tb(exc.__traceback__)
+SIGNATURE_HINT = "It must be defined as:  def step(state, params, dt):"
+
+
+def _physics_crash_line(exc):
+    """Line number in physics.py where the crash happened, or None if it didn't happen inside physics.py."""
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename != __file__]
+    if not frames:
+        return None  # the call itself failed, e.g. step() has the wrong arguments
     in_physics = [f for f in frames if f.filename.endswith("physics.py")]
-    frame = (in_physics or frames)[-1]
-    return frame.lineno
+    return (in_physics or frames)[-1].lineno
 
 
 def _call_step(step_fn, state, params, dt, t):
     try:
         new = step_fn(dict(state), params, dt)
     except Exception as exc:  # noqa: BLE001 -- any crash in student code becomes a friendly message
-        line = _crash_line(exc)
+        line = _physics_crash_line(exc)
+        if line is None:
+            raise PhysicsError(
+                f"step() could not be called: {type(exc).__name__}: {exc}. {SIGNATURE_HINT}"
+            ) from exc
         raise PhysicsError(
             f"Your step() function crashed on line {line} of physics.py "
             f"(at t = {t:.4f} s): {type(exc).__name__}: {exc}",
@@ -87,7 +95,9 @@ def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.
     Stops at `duration` seconds, or earlier if the ball comes to rest.
     """
     if step_fn is None:
-        step_fn = physics.step  # looked up now, so a reloaded physics module is used
+        step_fn = getattr(physics, "step", None)  # looked up now, so a reloaded physics module is used
+        if not callable(step_fn):
+            raise PhysicsError(f"physics.py needs a function called step. {SIGNATURE_HINT}")
 
     m, g = params["mass"], params["g"]
     state = {"x": 0.0, "y": float(drop_height), "vx": float(horizontal_speed), "vy": 0.0}
@@ -119,14 +129,21 @@ def run_simulation(params, drop_height, horizontal_speed, dt=0.001, duration=10.
 
 
 def find_bounce_peaks(df, min_height=0.001):
-    """Highest point reached between each pair of floor contacts (not counting the first drop)."""
+    """
+    Highest point reached between each pair of bounces (not counting the first drop).
+
+    A bounce is where the vertical velocity flips from downward to upward, so this works
+    however physics.py handles the floor.
+    """
     peaks = []
-    current = None  # None until the first floor contact
-    for y in df["y"]:
-        if y <= 1e-9:
+    current = None  # None until the first bounce
+    prev_vy = None
+    for y, vy in zip(df["y"], df["vy"]):
+        if prev_vy is not None and prev_vy < 0 <= vy:
             if current is not None and current >= min_height:
                 peaks.append(current)
-            current = 0.0
+            current = y
         elif current is not None:
             current = max(current, y)
+        prev_vy = vy
     return peaks  # a bounce still in the air when the run ended is left out (its peak may be incomplete)
