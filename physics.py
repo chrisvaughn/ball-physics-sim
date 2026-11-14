@@ -33,9 +33,13 @@ Python doesn't stop you if they're wrong, but VS Code uses them to show you
 what each function needs, and the type checker uses them to warn you about
 mistakes (like forgetting to return something).
 
+YOUR FIRST JOB: MAKE IT BOUNCE
+Right now the ball falls, hits the floor, and stops dead. The bounce()
+function below step() decides how fast the ball goes back up after it hits
+the floor, and right now it always says 0. Fill it in to make the ball bounce.
+
 OPTIONAL UPGRADES
-The starter model is gravity plus a simple bounce. Below step() there are
-three helper functions that make the model more realistic: air_drag(),
+Once it bounces, there are three more helper functions that make the model more realistic: air_drag(),
 buoyancy(), and bounce_restitution(). Right now they do nothing (they return
 zero or the plain restitution), so the results don't change. Fill one in to
 make the model better, then compare runs with and without it. Do one at a
@@ -76,16 +80,35 @@ def step(state: dict, params: dict, dt: float) -> dict:
     x = x + vx * dt
     y = y + vy * dt
 
-    # --- Bounce -----------------------------------------------------------------
-    # If the ball has gone into the floor while moving down, it bounces.
+    # --- Hitting the floor --------------------------------------------------------
+    # If the ball has gone into the floor while moving down, it hits the floor.
     if y < 0 and vy < 0:
         y = 0.0  # put it back on the floor
-        e = bounce_restitution(-vy, params)  # how bouncy, for this impact speed
-        vy = -e * vy  # flip direction and lose some speed
+        # -vy is how fast it was moving down. bounce() says how fast it goes back up.
+        vy = bounce(-vy, params)
         vx = vx * (1 - params["surface_friction"])  # friction slows the sideways motion
 
     # Hand back a NEW dictionary with the updated numbers.
     return {"x": x, "y": y, "vx": vx, "vy": vy}
+
+
+def bounce(impact_speed: float, params: dict) -> float:
+    """
+    YOUR FIRST JOB: make the ball bounce.
+
+    impact_speed is how fast the ball is moving down when it hits the floor
+    (m/s, always positive). Return how fast it moves UP straight after the
+    bounce (m/s, positive = up).
+
+    Right now it returns 0, so the ball just stops when it hits the floor.
+    A real ball bounces back up, but slower than it came down, because some
+    energy is lost in the squash. params["restitution"] tells you what
+    fraction of the speed the ball keeps.
+
+    Check it: if you drop a ball from 1 m, how high should it go after the
+    first bounce? Does the Height tab agree?
+    """
+    return 0.0  # TODO (your turn): no bounce yet, the ball just stops
 
 
 # =============================================================================
@@ -135,6 +158,9 @@ def bounce_restitution(impact_speed: float, params: dict) -> float:
     impact_speed is how fast the ball is moving down when it hits (m/s, always positive).
     Returns the restitution to use for this bounce (0 to 1).
 
+    Do this one after bounce() works. Then, in bounce(), use
+    bounce_restitution(impact_speed, params) in place of params["restitution"].
+
     Real balls bounce a bit less when they hit harder, because they squash
     more and lose more energy. Right now every bounce uses the same number.
     Ideas:
@@ -157,10 +183,8 @@ def predicted_bounce_heights(params: dict, initial_height: float, count: int) ->
     (see the "Bounces" tab). Delete this function if you don't want the
     comparison.
 
-    Without air drag, each bounce keeps `restitution` of the speed. Height
-    goes with speed squared (h = v^2 / 2g), so each bounce keeps
-    restitution^2 of the height:
-        height after bounce n = initial_height * restitution^(2n)
+    Once your ball bounces, can you explain where this formula comes from?
+    (Hint: h = v^2 / 2g links the height to the speed.)
     """
     e = params["restitution"]
     return [initial_height * e ** (2 * n) for n in range(1, count + 1)]

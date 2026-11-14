@@ -83,8 +83,18 @@ def test_nan_becomes_physics_error():
     assert "not a number" in info.value.message
 
 
+def _clamping_step(state, params, dt):
+    # A bouncing step that doesn't depend on the student's physics.py.
+    vy = state["vy"] - params["g"] * dt
+    y = state["y"] + vy * dt
+    if y < 0 and vy < 0:
+        y = 0.0
+        vy = -params["restitution"] * vy
+    return {"x": state["x"], "y": y, "vx": state["vx"], "vy": vy}
+
+
 def test_bounce_peaks_match_prediction():
-    df = run_simulation(earth_params(restitution=0.8), drop_height=1.0, horizontal_speed=0.0, dt=0.0001, duration=5)
+    df = run_simulation(earth_params(restitution=0.8), 1.0, 0.0, dt=0.0001, duration=5, step_fn=_clamping_step)
     peaks = find_bounce_peaks(df)
     assert peaks[:3] == pytest.approx([0.64, 0.4096, 0.262144], rel=0.02)
 
