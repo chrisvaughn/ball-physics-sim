@@ -83,17 +83,17 @@ def run(params, names, drop, vx, duration, dt):
     try:
         importlib.reload(physics)  # pick up any edits to physics.py without restarting
     except SyntaxError as exc:
-        st.error(f"physics.py has a typo (syntax error) on line {exc.lineno}: {exc.msg}")
+        st.error(f"Syntax error on line {exc.lineno}: {exc.msg}", title="physics.py has a typo")
         return
     except Exception as exc:  # noqa: BLE001
-        st.error(f"physics.py could not be loaded: {type(exc).__name__}: {exc}")
+        st.error(f"{type(exc).__name__}: {exc}", title="physics.py could not be loaded")
         return
 
     try:
         with st.spinner("Simulating..."):
             df = simulate.run_simulation(params, drop, vx, dt=dt, duration=duration)
     except simulate.PhysicsError as err:
-        st.error(err.message)
+        st.error(err.message, title="Problem in physics.py")
         return
 
     simulated = simulate.find_bounce_peaks(df)
@@ -127,22 +127,27 @@ def results():
     df, params = current["df"], current["params"]
     st.subheader(current["label"])
     st.caption(f"Simulated {df['t'].iloc[-1]:.2f} s in {len(df) - 1:,} steps.")
-    st.plotly_chart(plots.animation_figure(df, params["radius"]), width="stretch")
+    st.plotly_chart(
+        plots.animation_figure(df, params["radius"]),
+        width="stretch",
+        alt="Animation of the ball bouncing, with play controls and a time slider",
+    )
 
     kept = st.session_state["kept"]
-    col1, col2, col3 = st.columns(3)
-    if col1.button("Keep for comparison"):
-        if all(label != current["label"] for label, _ in kept):
-            kept.append((current["label"], df))
-    if col2.button("Clear comparisons"):
-        kept.clear()
     ball, surface, planet = current["names"]
-    col3.download_button(
-        "Download CSV",
-        current["csv"],
-        file_name=f"bounce_{ball}_{surface}_{planet}.csv".replace(" ", "_"),
-        mime="text/csv",
-    )
+    with st.container(horizontal=True):
+        if st.button("Keep for comparison", icon=":material/push_pin:"):
+            if all(label != current["label"] for label, _ in kept):
+                kept.append((current["label"], df))
+        if st.button("Clear comparisons", icon=":material/delete_sweep:"):
+            kept.clear()
+        st.download_button(
+            "Download CSV",
+            current["csv"],
+            file_name=f"bounce_{ball}_{surface}_{planet}.csv".replace(" ", "_"),
+            mime="text/csv",
+            icon=":material/download:",
+        )
 
     runs = list(kept)
     if all(label != current["label"] for label, _ in runs):
@@ -150,11 +155,15 @@ def results():
 
     height, speed, energy, bounces = st.tabs(["Height", "Speed", "Energy", "Bounces (theory vs. simulation)"])
     with height:
-        st.plotly_chart(plots.height_figure(runs), width="stretch")
+        st.plotly_chart(plots.height_figure(runs), width="stretch", alt="Ball height over time for each run")
     with speed:
-        st.plotly_chart(plots.speed_figure(runs), width="stretch")
+        st.plotly_chart(plots.speed_figure(runs), width="stretch", alt="Ball speed over time for each run")
     with energy:
-        st.plotly_chart(plots.energy_figure(df), width="stretch")
+        st.plotly_chart(
+            plots.energy_figure(df),
+            width="stretch",
+            alt="Kinetic, potential and total energy over time for the latest run",
+        )
     with bounces:
         if current["prediction_error"]:
             st.warning(current["prediction_error"])
@@ -162,24 +171,25 @@ def results():
             st.plotly_chart(
                 plots.bounce_figure(current["simulated_peaks"], current["predicted_peaks"]),
                 width="stretch",
+                alt="Bounce peak heights: simulation compared with the predicted values",
             )
         else:
             st.info("The ball didn't complete any bounces in this run.")
 
 
 def main():
-    st.set_page_config(page_title="Bouncing Ball Simulator", layout="wide")
-    st.title("Bouncing Ball Simulator")
+    st.set_page_config(page_title="Bouncing ball simulator", page_icon=":material/sports_baseball:", layout="wide")
+    st.title("Bouncing ball simulator")
     st.session_state.setdefault("kept", [])
     st.session_state.setdefault("run_count", 0)
 
     params, names, drop, vx, duration, dt = sidebar()
     if params["restitution"] > 1:
         st.warning(
-            "Restitution above 1 means the ball gains energy on every bounce — "
-            "that can't happen with a real ball."
+            "The ball would gain energy on every bounce — that can't happen with a real ball.",
+            title="Restitution is above 1",
         )
-    if st.sidebar.button("Run", type="primary", width="stretch"):
+    if st.sidebar.button("Run", type="primary", icon=":material/play_arrow:", width="stretch"):
         run(params, names, drop, vx, duration, dt)
     results()
 
