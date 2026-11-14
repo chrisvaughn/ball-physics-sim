@@ -21,6 +21,18 @@ PARAMS is a dictionary with the constants (picked in the app's sidebar):
     air_density      = how thick the air is (kg/m^3)
     surface_friction = fraction of horizontal speed lost on each bounce
 
+TYPE HINTS
+The bits after the colons, like  dt: float  and  -> dict, are "type hints".
+They say what kind of value goes in and what comes back:
+    float = a number with a decimal point, like 9.81
+    int   = a whole number, like 3
+    dict  = a dictionary, like the state above
+    tuple[float, float] = two numbers together, like  return 0.0, 0.0
+    list[float] = a list of numbers
+Python doesn't stop you if they're wrong, but VS Code uses them to show you
+what each function needs, and the type checker uses them to warn you about
+mistakes (like forgetting to return something).
+
 OPTIONAL UPGRADES
 The starter model is gravity plus a simple bounce. Below step() there are
 three helper functions that make the model more realistic: air_drag(),
@@ -33,10 +45,10 @@ time, so you can see what each one changes.
 import math  # noqa: F401 -- for the upgrades (math.sqrt, math.pi)
 
 # Extra constants for the upgrades. They aren't in the sidebar, so change them here.
-WIND_SPEED = 0.0  # m/s, positive = wind blowing to the right (used by air_drag)
+WIND_SPEED: float = 0.0  # m/s, positive = wind blowing to the right (used by air_drag)
 
 
-def step(state, params, dt):
+def step(state: dict, params: dict, dt: float) -> dict:
     """Move the ball forward by a small time dt (seconds). Returns the new state."""
 
     # Unpack the current state so the equations below are easier to read.
@@ -81,7 +93,7 @@ def step(state, params, dt):
 # =============================================================================
 
 
-def air_drag(vx, vy, params):
+def air_drag(vx: float, vy: float, params: dict) -> tuple[float, float]:
     """
     UPGRADE 1: air drag. Returns the extra acceleration (ax, ay) in m/s^2.
 
@@ -100,7 +112,7 @@ def air_drag(vx, vy, params):
     return 0.0, 0.0  # TODO (your turn): no drag yet
 
 
-def buoyancy(params):
+def buoyancy(params: dict) -> float:
     """
     UPGRADE 2: buoyancy. Returns the extra upward acceleration in m/s^2.
 
@@ -116,7 +128,7 @@ def buoyancy(params):
     return 0.0  # TODO (your turn): no buoyancy yet
 
 
-def bounce_restitution(impact_speed, params):
+def bounce_restitution(impact_speed: float, params: dict) -> float:
     """
     UPGRADE 3: bounciness that depends on how hard the ball hits.
 
@@ -137,7 +149,7 @@ def bounce_restitution(impact_speed, params):
     return params["restitution"]  # TODO (your turn): same bounciness every time
 
 
-def predicted_bounce_heights(params, initial_height, count):
+def predicted_bounce_heights(params: dict, initial_height: float, count: int) -> list[float]:
     """
     YOUR THEORY: how high should the ball go after each bounce?
 

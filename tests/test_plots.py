@@ -55,6 +55,13 @@ def test_bounce_figure_without_prediction():
     assert len(bounce_figure([0.6, 0.4], [0.64, 0.41]).data) == 2
 
 
+def test_play_buttons_are_readable():
+    menu = animation_figure(fake_run(1000), 0.03).layout.updatemenus[0]
+    assert menu.font.color == "white"
+    assert menu.bgcolor not in (None, "white", "#ffffff")
+    assert menu.showactive is False
+
+
 def test_animation_frame_cap():
     fig = animation_figure(fake_run(600_001), radius=0.03)
     assert 0 < len(fig.frames) <= 300

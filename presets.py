@@ -19,7 +19,7 @@ All units are SI: metres (m), kilograms (kg), seconds (s).
 # Where are we bouncing the ball?
 #   g           = acceleration due to gravity (m/s^2)
 #   air_density = how thick the air is (kg/m^3). 0 means no air at all.
-PLANETS = {
+PLANETS: dict[str, dict[str, float]] = {
     "Earth": {"g": 9.81, "air_density": 1.225},
 }
 
@@ -29,7 +29,7 @@ PLANETS = {
 #   restitution      = "bounciness": the fraction of speed kept after a bounce
 #                      on a perfectly hard floor (0 = no bounce, 1 = perfect bounce)
 #   drag_coefficient = how "un-streamlined" the ball is for air resistance (no units)
-BALLS = {
+BALLS: dict[str, dict[str, float]] = {
     "Tennis ball": {"mass": 0.058, "radius": 0.0335, "restitution": 0.75, "drag_coefficient": 0.55},
 }
 
@@ -37,6 +37,6 @@ BALLS = {
 #   restitution_factor = multiplies the ball's restitution (1 = hard floor; soft floors
 #                        soak up energy, so they're less than 1)
 #   surface_friction   = fraction of sideways speed lost on each bounce (0 to 1)
-SURFACES = {
+SURFACES: dict[str, dict[str, float]] = {
     "Concrete": {"restitution_factor": 1.00, "surface_friction": 0.10},
 }
