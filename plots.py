@@ -7,14 +7,18 @@ You don't need to edit this file -- the physics lives in physics.py.
 import math
 
 import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
+
+# A run to draw: its label and its table of results.
+Run = tuple[str, pd.DataFrame]
 
 MAX_POINTS = 2000  # most points drawn per line, so graphs stay fast
 MAX_FRAMES = 300  # most animation frames
 TARGET_FPS = 30
 
 
-def downsample(df, max_points=MAX_POINTS):
+def downsample(df: pd.DataFrame, max_points: int = MAX_POINTS) -> pd.DataFrame:
     """Evenly spaced rows of df (at most max_points), always keeping the first and last row."""
     if len(df) <= max_points:
         return df
@@ -22,7 +26,7 @@ def downsample(df, max_points=MAX_POINTS):
     return df.iloc[idx]
 
 
-def _line_figure(runs, column, y_title):
+def _line_figure(runs: list[Run], column: str, y_title: str) -> go.Figure:
     fig = go.Figure()
     for label, df in runs:
         small = downsample(df)
@@ -36,17 +40,17 @@ def _line_figure(runs, column, y_title):
     return fig
 
 
-def height_figure(runs):
+def height_figure(runs: list[Run]) -> go.Figure:
     """Height vs. time, one line per (label, DataFrame) run."""
     return _line_figure(runs, "y", "Height (m)")
 
 
-def speed_figure(runs):
+def speed_figure(runs: list[Run]) -> go.Figure:
     """Speed vs. time, one line per (label, DataFrame) run."""
     return _line_figure(runs, "speed", "Speed (m/s)")
 
 
-def energy_figure(df):
+def energy_figure(df: pd.DataFrame) -> go.Figure:
     """Kinetic, potential, and total energy vs. time for one run."""
     small = downsample(df)
     fig = go.Figure()
@@ -56,7 +60,7 @@ def energy_figure(df):
     return fig
 
 
-def bounce_figure(simulated, predicted=None):
+def bounce_figure(simulated: list[float], predicted: list[float] | None = None) -> go.Figure:
     """Peak height after each bounce: simulation vs. the prediction from physics.py."""
     fig = go.Figure()
     fig.add_trace(
@@ -77,7 +81,7 @@ def bounce_figure(simulated, predicted=None):
     return fig
 
 
-def animation_figure(df, radius):
+def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
     """The ball's flight as a playable animation, at roughly real-time speed."""
     t = df["t"].to_numpy()
     x = df["x"].to_numpy()

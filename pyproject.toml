@@ -3,15 +3,19 @@ name = "ball-physics-sim"
 version = "0.1.0"
 description = "Bouncing ball physics simulator for a school project"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"  # streamlit 1.67 needs 3.11+
 dependencies = [
-    "streamlit>=1.50",
+    "streamlit>=1.67",  # persist_state, alert titles, horizontal containers
     "plotly>=5.20",
     "pandas>=2.0",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.5",
+    "ty>=0.0.104",
+]
 
 [tool.uv]
 package = false  # an app, not an installable library
@@ -19,3 +23,14 @@ package = false  # an app, not an installable library
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".agents", ".claude"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, simplify
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+# A plain if/else reads more easily than a long one-line conditional for a beginner.
+ignore = ["SIM108"]

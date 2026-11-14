@@ -9,7 +9,15 @@ def fake_run(n_rows, dt=0.0001):
     t = np.arange(n_rows) * dt
     y = np.abs(np.sin(t))
     data = {c: np.zeros(n_rows) for c in COLUMNS}
-    data.update(t=t, x=t * 0.5, y=y, speed=np.abs(np.cos(t)), kinetic_energy=y, potential_energy=1 - y, total_energy=np.ones(n_rows))
+    data.update(
+        t=t,
+        x=t * 0.5,
+        y=y,
+        speed=np.abs(np.cos(t)),
+        kinetic_energy=y,
+        potential_energy=1 - y,
+        total_energy=np.ones(n_rows),
+    )
     return pd.DataFrame(data, columns=COLUMNS)
 
 

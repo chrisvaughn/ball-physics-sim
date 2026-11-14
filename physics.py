@@ -30,7 +30,7 @@ make the model better, then compare runs with and without it. Do one at a
 time, so you can see what each one changes.
 """
 
-import math  # for the upgrades (math.sqrt, math.pi)
+import math  # noqa: F401 -- for the upgrades (math.sqrt, math.pi)
 
 # Extra constants for the upgrades. They aren't in the sidebar, so change them here.
 WIND_SPEED = 0.0  # m/s, positive = wind blowing to the right (used by air_drag)

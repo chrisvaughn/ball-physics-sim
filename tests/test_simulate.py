@@ -1,6 +1,6 @@
 import pytest
 
-from presets import PLANETS, BALLS, SURFACES
+from presets import BALLS, PLANETS, SURFACES
 from simulate import PhysicsError, find_bounce_peaks, make_params, run_simulation
 
 COLUMNS = ["t", "x", "y", "vx", "vy", "speed", "kinetic_energy", "potential_energy", "total_energy"]
@@ -75,7 +75,9 @@ def test_non_dict_return_becomes_physics_error():
 
 
 def test_nan_becomes_physics_error():
-    bad = lambda s, p, dt: {"x": 0.0, "y": float("nan"), "vx": 0.0, "vy": 0.0}
+    def bad(s, p, dt):
+        return {"x": 0.0, "y": float("nan"), "vx": 0.0, "vy": 0.0}
+
     with pytest.raises(PhysicsError) as info:
         run_simulation(earth_params(), 1.0, 0.0, duration=0.1, step_fn=bad)
     assert "not a number" in info.value.message
