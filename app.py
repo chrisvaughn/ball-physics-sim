@@ -14,18 +14,30 @@ import plots
 import presets
 import simulate
 
-# (label, key in the preset dict, step, number format)
-PLANET_FIELDS = [("g (m/s²)", "g", 0.01, "%.2f"), ("Air density (kg/m³)", "air_density", 0.001, "%.3f")]
+# (label, key in the preset dict, step, number format, short name for the summary line, unit)
+PLANET_FIELDS = [
+    ("g (m/s²)", "g", 0.01, "%.2f", "g", " m/s²"),
+    ("Air density (kg/m³)", "air_density", 0.001, "%.3f", "air", " kg/m³"),
+]
 BALL_FIELDS = [
-    ("Mass (kg)", "mass", 0.001, "%.4f"),
-    ("Radius (m)", "radius", 0.001, "%.4f"),
-    ("Restitution (bounciness, 0–1)", "restitution", 0.01, "%.2f"),
-    ("Drag coefficient", "drag_coefficient", 0.01, "%.2f"),
+    ("Mass (kg)", "mass", 0.001, "%.4f", "mass", " kg"),
+    ("Radius (m)", "radius", 0.001, "%.4f", "radius", " m"),
+    ("Restitution (bounciness, 0–1)", "restitution", 0.01, "%.2f", "e", ""),
+    ("Drag coefficient", "drag_coefficient", 0.01, "%.2f", "Cd", ""),
 ]
 SURFACE_FIELDS = [
-    ("Surface restitution factor", "restitution_factor", 0.01, "%.2f"),
-    ("Surface friction (0–1)", "surface_friction", 0.01, "%.2f"),
+    ("Surface restitution factor", "restitution_factor", 0.01, "%.2f", "e ×", ""),
+    ("Surface friction (0–1)", "surface_friction", 0.01, "%.2f", "friction", ""),
 ]
+
+
+def preset_groups():
+    """(title, widget key, preset dict, fields) for each preset dropdown, read fresh so presets.py edits show up."""
+    return [
+        ("Planet", "planet", presets.PLANETS, PLANET_FIELDS),
+        ("Ball", "ball", presets.BALLS, BALL_FIELDS),
+        ("Surface", "surface", presets.SURFACES, SURFACE_FIELDS),
+    ]
 
 
 def run_label(run_number, params, drop_height, horizontal_speed, dt, names):
@@ -41,40 +53,84 @@ def run_label(run_number, params, drop_height, horizontal_speed, dt, names):
     )
 
 
-def preset_inputs(title, choices, fields, key):
-    """A preset dropdown plus editable number boxes, pre-filled from the chosen preset."""
-    st.sidebar.subheader(title)
-    name = st.sidebar.selectbox(title, list(choices), key=key, label_visibility="collapsed")
+def preset_summary(values, fields):
+    """One line showing a preset's numbers, e.g. 'g 9.81 m/s² · air 1.225 kg/m³'."""
+    return " · ".join(f"{short} {fmt % values[field]}{unit}" for _, field, _, fmt, short, unit in fields)
+
+
+def custom_key(group_key, preset_name, field):
+    # The key includes the preset name, so picking a new preset refills the boxes.
+    return f"{group_key}_{preset_name}_{field}"
+
+
+def reset_custom(chosen):
+    """Put the custom boxes back to the chosen presets' values."""
+    for _, key, _, fields in preset_groups():
+        for _, field, *_ in fields:
+            st.session_state.pop(custom_key(key, chosen[key], field), None)
+
+
+def custom_inputs(chosen):
+    """Editable boxes for every value, pre-filled from the chosen presets."""
     values = {}
-    for label, field, step, fmt in fields:
-        # The key includes the preset name, so picking a new preset refills the boxes.
-        values[field] = st.sidebar.number_input(
-            label,
-            min_value=0.0,
-            value=float(choices[name][field]),
-            step=step,
-            format=fmt,
-            key=f"{key}_{name}_{field}",
-        )
-    return name, values
+    with st.sidebar.container(border=True):
+        for title, key, options, fields in preset_groups():
+            name = chosen[key]
+            st.markdown(f"**{title}:** {name}")
+            values[key] = {
+                field: st.number_input(
+                    label,
+                    min_value=0.0,
+                    value=float(options[name][field]),
+                    step=step,
+                    format=fmt,
+                    key=custom_key(key, name, field),
+                    persist_state="page",  # keep edits while the toggle is off
+                )
+                for label, field, step, fmt, _, _ in fields
+            }
+        st.button("Reset to presets", icon=":material/restart_alt:", on_click=reset_custom, args=(chosen,), width="stretch")
+    return values
 
 
 def sidebar():
-    planet_name, planet = preset_inputs("Planet", presets.PLANETS, PLANET_FIELDS, "planet")
-    ball_name, ball = preset_inputs("Ball", presets.BALLS, BALL_FIELDS, "ball")
-    surface_name, surface = preset_inputs("Surface", presets.SURFACES, SURFACE_FIELDS, "surface")
+    custom = st.session_state.get("custom", False)  # the toggle sits below the dropdowns
+
+    st.sidebar.subheader("Presets")
+    chosen = {}
+    for title, key, options, fields in preset_groups():
+        name = st.sidebar.selectbox(title, list(options), key=key)
+        if name is None:  # the dict in presets.py is empty
+            st.error(f"Add at least one {title.lower()} to presets.py.", title="No presets")
+            st.stop()
+        chosen[key] = name
+        if not custom:
+            st.sidebar.caption(preset_summary(options[chosen[key]], fields))
+
+    st.sidebar.toggle(":material/tune: Custom values", key="custom")
+    if custom:
+        values = custom_inputs(chosen)
+    else:
+        values = {key: options[chosen[key]] for _, key, options, _ in preset_groups()}
+
+    # Mark any group whose values differ from its preset, so custom runs are easy to spot.
+    names = {}
+    for _, key, options, fields in preset_groups():
+        preset = options[chosen[key]]
+        changed = any(float(values[key][field]) != float(preset[field]) for _, field, *_ in fields)
+        names[key] = chosen[key] + (" (custom)" if changed else "")
 
     st.sidebar.subheader("Start")
     drop = st.sidebar.number_input("Drop height (m)", min_value=0.0, value=2.0, step=0.1)
     vx = st.sidebar.number_input("Horizontal speed (m/s)", value=0.0, step=0.1)
-    duration = st.sidebar.number_input("Duration (s)", min_value=0.1, max_value=60.0, value=10.0, step=1.0)
-    dt = st.sidebar.number_input(
-        "Time step (s)", min_value=0.0001, max_value=0.05, value=0.001, step=0.0001, format="%.4f"
-    )
+    with st.sidebar.expander("Simulation settings", icon=":material/settings:"):
+        duration = st.number_input("Duration (s)", min_value=0.1, max_value=60.0, value=10.0, step=1.0)
+        dt = st.number_input(
+            "Time step (s)", min_value=0.0001, max_value=0.05, value=0.001, step=0.0001, format="%.4f"
+        )
 
-    params = simulate.make_params(planet, ball, surface)
-    names = (ball_name, surface_name, planet_name)
-    return params, names, drop, vx, duration, dt
+    params = simulate.make_params(values["planet"], values["ball"], values["surface"])
+    return params, (names["ball"], names["surface"], names["planet"]), drop, vx, duration, dt
 
 
 def run(params, names, drop, vx, duration, dt):
@@ -144,7 +200,7 @@ def results():
         st.download_button(
             "Download CSV",
             current["csv"],
-            file_name=f"bounce_{ball}_{surface}_{planet}.csv".replace(" ", "_"),
+            file_name=f"bounce_{ball}_{surface}_{planet}.csv".replace(" (custom)", "_custom").replace(" ", "_"),
             mime="text/csv",
             icon=":material/download:",
         )
