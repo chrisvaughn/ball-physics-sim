@@ -69,9 +69,12 @@ A run can have 600k rows (dt 0.0001 s for 60 s).
 | `current` | The latest run: label, df, params, csv, bounce peaks |
 | `kept` | A list of `(label, df)` used for the comparison overlays |
 | `run_count` | The counter for run numbers |
+| `custom` | The "Custom values" toggle |
 
 - Labels start with `Run N:`, and kept runs are de-duplicated by label. That number is what keeps two runs with identical sidebar values (for example, a `physics.py` edit between runs) as separate lines.
-- Preset number inputs use the widget key `f"{key}_{preset_name}_{field}"`, so switching a preset refills its boxes.
+- By default the sidebar shows only the preset dropdowns, each with a one-line summary. The `custom` toggle reveals editable number inputs for every value.
+- Those inputs use the widget key `f"{key}_{preset_name}_{field}"`, so switching a preset refills its boxes. They also set `persist_state="page"`, so edits survive the toggle being switched off. "Reset to presets" pops those keys.
+- While the toggle is off, the run uses the preset values exactly. Any group whose values differ from its preset gets " (custom)" added to its name, and that tag flows into the run label and the CSV filename.
 - Use `width="stretch"`, never `use_container_width`. `tests/test_app.py` enforces this.
 
 ## Tests

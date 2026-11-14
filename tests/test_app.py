@@ -29,6 +29,11 @@ def _app():
     return at
 
 
+def _custom(at, on=True):
+    at.toggle(key="custom").set_value(on)
+    at.run()
+
+
 def _click_run(at):
     next(b for b in at.button if b.label == "Run").click()
     at.run()
@@ -76,6 +81,7 @@ def test_app_shows_error_for_syntax_error(monkeypatch):
 def test_restitution_warning():
     at = _app()
     assert not at.warning
+    _custom(at)
     next(n for n in at.number_input if n.label.startswith("Restitution")).set_value(1.2)
     at.run()
     assert at.warning
@@ -86,6 +92,7 @@ def test_keep_for_comparison_overlays_runs():
     _click_run(at)
     next(b for b in at.button if b.label == "Keep for comparison").click()
     at.run()
+    _custom(at)
     at.number_input(key="ball_Tennis ball_restitution").set_value(0.5)
     at.run()
     _click_run(at)
@@ -103,6 +110,7 @@ def test_rerun_with_unlabelled_change_still_overlays_both():
     at = _app()
     _click_run(at)
     _keep(at)
+    _custom(at)
     at.number_input(key="ball_Tennis ball_mass").set_value(0.1)
     at.run()
     _click_run(at)
@@ -116,6 +124,7 @@ def test_widget_change_does_not_rebuild_csv(monkeypatch):
 
     at = _app()
     _click_run(at)
+    _custom(at)
 
     def boom(*a, **k):
         raise AssertionError("to_csv called on rerun")
@@ -141,3 +150,40 @@ def test_no_deprecated_use_container_width():
     from pathlib import Path
 
     assert "use_container_width" not in (Path(__file__).parent.parent / "app.py").read_text()
+
+
+def test_presets_only_by_default():
+    at = _app()
+    # Only the Start / simulation-settings boxes; preset values are shown as summaries.
+    assert [n.label for n in at.number_input] == [
+        "Drop height (m)", "Horizontal speed (m/s)", "Duration (s)", "Time step (s)"
+    ]
+    assert any("g 9.81 m/s²" in c.value for c in at.sidebar.caption)
+
+
+def test_custom_values_are_tagged_and_kept_while_hidden():
+    at = _app()
+    _custom(at)
+    assert len(at.number_input) == 4 + 8
+    at.number_input(key="ball_Tennis ball_mass").set_value(0.1)
+    at.run()
+    _click_run(at)
+    assert "Tennis ball (custom)" in at.session_state["current"]["label"]
+
+    _custom(at, on=False)  # back to plain presets...
+    _click_run(at)
+    assert "(custom)" not in at.session_state["current"]["label"]
+    assert at.session_state["current"]["params"]["mass"] == 0.058
+
+    _custom(at)  # ...and the edit is still there when the toggle comes back on
+    assert at.number_input(key="ball_Tennis ball_mass").value == 0.1
+
+
+def test_reset_to_presets():
+    at = _app()
+    _custom(at)
+    at.number_input(key="ball_Tennis ball_mass").set_value(0.1)
+    at.run()
+    next(b for b in at.button if b.label == "Reset to presets").click()
+    at.run()
+    assert at.number_input(key="ball_Tennis ball_mass").value == 0.058

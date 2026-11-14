@@ -38,10 +38,12 @@ Your browser opens the app. Press **Ctrl+C** in the terminal to stop it.
 
 ## Using the app
 
-- **Sidebar:** choose a Planet, Ball, and Surface. The number boxes fill in
-  automatically, and you can change any of them by hand. Set the drop
-  height, a sideways speed (to throw the ball), how long to simulate, and
-  the time step.
+- **Sidebar:** choose a Planet, Ball, and Surface. Under each one you'll see
+  its numbers. To change any of them by hand, switch on **Custom values**.
+  The boxes start at the preset's numbers, and runs that use your own numbers
+  are marked "(custom)". Then set the drop height and a sideways speed (to
+  throw the ball). How long to simulate and the time step are under
+  **Simulation settings**.
 - **Run** simulates and shows the animation (press ▶ Play) and the graphs.
 - **Keep for comparison** keeps the run on the Height and Speed graphs so
   you can change something, run again, and see both lines together.
