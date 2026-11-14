@@ -17,6 +17,11 @@ MAX_POINTS = 2000  # most points drawn per line, so graphs stay fast
 MAX_FRAMES = 300  # most animation frames
 TARGET_FPS = 30
 
+# Play/Pause buttons: Plotly's default near-white background is hard to read under
+# Streamlit's theme (gray text), so use a solid color with white text that works in
+# light and dark mode.
+BUTTON_STYLE = dict(bgcolor="#2563eb", bordercolor="#2563eb", font=dict(color="white", size=13))
+
 
 def downsample(df: pd.DataFrame, max_points: int = MAX_POINTS) -> pd.DataFrame:
     """Evenly spaced rows of df (at most max_points), always keeping the first and last row."""
@@ -137,6 +142,9 @@ def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
             dict(
                 type="buttons",
                 direction="left",
+                showactive=False,  # Plotly paints the active button near-white, which would hide the white text
+                pad=dict(r=6),
+                **BUTTON_STYLE,
                 x=0,
                 y=-0.15,
                 xanchor="left",
