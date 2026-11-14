@@ -28,12 +28,16 @@ SURFACE_FIELDS = [
 ]
 
 
-def run_label(params, drop_height, dt, names):
-    """A label that tells runs apart, e.g. 'Tennis ball / Grass / Earth — g=9.81, e=0.45, h=2.0 m, dt=0.001'."""
+def run_label(run_number, params, drop_height, horizontal_speed, dt, names):
+    """
+    A label for the graphs, e.g. 'Run 3: Tennis ball / Grass / Earth — g=9.81, e=0.45, h=2 m, vx=0 m/s, dt=0.001'.
+
+    The run number keeps every run separate, even if only physics.py (or a value not shown) changed.
+    """
     ball, surface, planet = names
     return (
-        f"{ball} / {surface} / {planet} — g={params['g']:g}, e={params['restitution']:.3g}, "
-        f"h={drop_height:g} m, dt={dt:g}"
+        f"Run {run_number}: {ball} / {surface} / {planet} — g={params['g']:g}, e={params['restitution']:.3g}, "
+        f"h={drop_height:g} m, vx={horizontal_speed:g} m/s, dt={dt:g}"
     )
 
 
@@ -75,6 +79,7 @@ def sidebar():
 
 def run(params, names, drop, vx, duration, dt):
     """Run the simulation and store the result, or show a friendly error."""
+    st.session_state.pop("current", None)  # never leave an old run on screen under a new error
     try:
         importlib.reload(physics)  # pick up any edits to physics.py without restarting
     except SyntaxError as exc:
@@ -100,9 +105,11 @@ def run(params, names, drop, vx, duration, dt):
         except Exception as exc:  # noqa: BLE001
             prediction_error = f"predicted_bounce_heights() crashed: {type(exc).__name__}: {exc}"
 
+    st.session_state["run_count"] += 1
     st.session_state["current"] = {
-        "label": run_label(params, drop, dt, names),
+        "label": run_label(st.session_state["run_count"], params, drop, vx, dt, names),
         "df": df,
+        "csv": df.to_csv(index=False),  # built once here, not on every screen refresh
         "params": params,
         "names": names,
         "simulated_peaks": simulated,
@@ -120,7 +127,7 @@ def results():
     df, params = current["df"], current["params"]
     st.subheader(current["label"])
     st.caption(f"Simulated {df['t'].iloc[-1]:.2f} s in {len(df) - 1:,} steps.")
-    st.plotly_chart(plots.animation_figure(df, params["radius"]), use_container_width=True)
+    st.plotly_chart(plots.animation_figure(df, params["radius"]), width="stretch")
 
     kept = st.session_state["kept"]
     col1, col2, col3 = st.columns(3)
@@ -132,7 +139,7 @@ def results():
     ball, surface, planet = current["names"]
     col3.download_button(
         "Download CSV",
-        df.to_csv(index=False),
+        current["csv"],
         file_name=f"bounce_{ball}_{surface}_{planet}.csv".replace(" ", "_"),
         mime="text/csv",
     )
@@ -143,18 +150,18 @@ def results():
 
     height, speed, energy, bounces = st.tabs(["Height", "Speed", "Energy", "Bounces (theory vs. simulation)"])
     with height:
-        st.plotly_chart(plots.height_figure(runs), use_container_width=True)
+        st.plotly_chart(plots.height_figure(runs), width="stretch")
     with speed:
-        st.plotly_chart(plots.speed_figure(runs), use_container_width=True)
+        st.plotly_chart(plots.speed_figure(runs), width="stretch")
     with energy:
-        st.plotly_chart(plots.energy_figure(df), use_container_width=True)
+        st.plotly_chart(plots.energy_figure(df), width="stretch")
     with bounces:
         if current["prediction_error"]:
             st.warning(current["prediction_error"])
         if current["simulated_peaks"]:
             st.plotly_chart(
                 plots.bounce_figure(current["simulated_peaks"], current["predicted_peaks"]),
-                use_container_width=True,
+                width="stretch",
             )
         else:
             st.info("The ball didn't complete any bounces in this run.")
@@ -164,6 +171,7 @@ def main():
     st.set_page_config(page_title="Bouncing Ball Simulator", layout="wide")
     st.title("Bouncing Ball Simulator")
     st.session_state.setdefault("kept", [])
+    st.session_state.setdefault("run_count", 0)
 
     params, names, drop, vx, duration, dt = sidebar()
     if params["restitution"] > 1:
@@ -171,7 +179,7 @@ def main():
             "Restitution above 1 means the ball gains energy on every bounce — "
             "that can't happen with a real ball."
         )
-    if st.sidebar.button("Run", type="primary", use_container_width=True):
+    if st.sidebar.button("Run", type="primary", width="stretch"):
         run(params, names, drop, vx, duration, dt)
     results()
 

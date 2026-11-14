@@ -84,3 +84,33 @@ def test_bounce_peaks_match_prediction():
     df = run_simulation(earth_params(restitution=0.8), drop_height=1.0, horizontal_speed=0.0, dt=0.0001, duration=5)
     peaks = find_bounce_peaks(df)
     assert peaks[:3] == pytest.approx([0.64, 0.4096, 0.262144], rel=0.02)
+
+
+def test_missing_step_function_becomes_physics_error(monkeypatch):
+    import physics
+
+    monkeypatch.delattr(physics, "step")
+    with pytest.raises(PhysicsError) as info:
+        run_simulation(earth_params(), 1.0, 0.0, duration=0.1)
+    assert "def step(state, params, dt)" in info.value.message
+
+
+def test_wrong_signature_points_to_definition_not_a_line():
+    with pytest.raises(PhysicsError) as info:
+        run_simulation(earth_params(), 1.0, 0.0, duration=0.1, step_fn=lambda state, dt: state)
+    assert "def step(state, params, dt)" in info.value.message
+    assert info.value.line is None
+
+
+def _reflecting_step(state, params, dt):
+    vy = state["vy"] - params["g"] * dt
+    y = state["y"] + vy * dt
+    if y < 0 and vy < 0:
+        y = -y  # reflect instead of clamping to 0
+        vy = -params["restitution"] * vy
+    return {"x": state["x"], "y": y, "vx": state["vx"], "vy": vy}
+
+
+def test_bounce_peaks_found_when_bounce_does_not_clamp_to_zero():
+    df = run_simulation(earth_params(restitution=0.8), 1.0, 0.0, dt=0.0001, duration=5, step_fn=_reflecting_step)
+    assert find_bounce_peaks(df)[:3] == pytest.approx([0.64, 0.4096, 0.262144], rel=0.03)

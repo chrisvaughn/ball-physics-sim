@@ -13,10 +13,14 @@ def _params(e):
 
 
 def test_run_label_differs_on_custom_values():
-    a = run_label(_params(0.45), 2.0, 0.001, NAMES)
-    b = run_label(_params(0.5), 2.0, 0.001, NAMES)
+    a = run_label(1, _params(0.45), 2.0, 0.0, 0.001, NAMES)
+    b = run_label(1, _params(0.5), 2.0, 0.0, 0.001, NAMES)
     assert a != b
-    assert a.startswith("Tennis ball / Grass / Earth")
+    assert "Tennis ball / Grass / Earth" in a
+
+
+def test_run_label_differs_by_run_number():
+    assert run_label(1, _params(0.45), 2.0, 0.0, 0.001, NAMES) != run_label(2, _params(0.45), 2.0, 0.0, 0.001, NAMES)
 
 
 def _app():
@@ -87,3 +91,53 @@ def test_keep_for_comparison_overlays_runs():
     _click_run(at)
     assert len(at.session_state["kept"]) == 1
     assert at.session_state["current"]["label"] != at.session_state["kept"][0][0]
+
+
+def _keep(at):
+    next(b for b in at.button if b.label == "Keep for comparison").click()
+    at.run()
+
+
+def test_rerun_with_unlabelled_change_still_overlays_both():
+    # Changing a value the label doesn't show (or physics.py itself) must still give a separate run.
+    at = _app()
+    _click_run(at)
+    _keep(at)
+    at.number_input(key="ball_Tennis ball_mass").set_value(0.1)
+    at.run()
+    _click_run(at)
+    assert at.session_state["current"]["label"] != at.session_state["kept"][0][0]
+    _keep(at)
+    assert len(at.session_state["kept"]) == 2
+
+
+def test_widget_change_does_not_rebuild_csv(monkeypatch):
+    import pandas as pd
+
+    at = _app()
+    _click_run(at)
+
+    def boom(*a, **k):
+        raise AssertionError("to_csv called on rerun")
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", boom)
+    at.number_input(key="ball_Tennis ball_mass").set_value(0.1)
+    at.run()
+    assert not at.exception
+
+
+def test_failed_run_clears_old_results(monkeypatch):
+    at = _app()
+    _click_run(at)
+    assert len(at.tabs) == 4
+    monkeypatch.setattr(importlib, "reload", lambda m: m)
+    monkeypatch.setattr(physics, "step", lambda s, p, dt: 1 / 0)
+    _click_run(at)
+    assert len(at.error) == 1
+    assert len(at.tabs) == 0
+
+
+def test_no_deprecated_use_container_width():
+    from pathlib import Path
+
+    assert "use_container_width" not in (Path(__file__).parent.parent / "app.py").read_text()
