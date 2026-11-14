@@ -20,8 +20,9 @@ Python and dependencies are managed with uv only (no `requirements.txt`). The Py
 
 ## Ground rules
 
-- **`physics.py` belongs to the student.** Don't change its physics (for example, don't add the air drag that its TODO describes) unless asked. When you do edit it, keep it beginner-readable: plain functions, no classes, no numpy, no imports beyond `math`, and comments explaining each step.
-- `tests/test_physics.py` pins the *starter* physics (gravity plus a clamped bounce). When the student deliberately changes the physics, some of these tests are expected to fail; the README tells them so.
+- **`physics.py` belongs to the student.** Don't change its physics unless asked. In particular, the optional-upgrade helpers (`air_drag`, `buoyancy`, `bounce_restitution`) are deliberate no-op placeholders for the student to fill in. Don't implement them. When you do edit it, keep it beginner-readable: plain functions, no classes, no numpy, no imports beyond `math`, and comments explaining each step.
+- `presets.py` deliberately has one entry per dict (Earth, Tennis ball, Concrete). Researching more values is part of the student's project, so don't add presets back, and don't write tests that pin the full list.
+- `tests/test_physics.py` pins the *starter* physics (gravity plus a clamped bounce, with the upgrades as no-ops). When the student deliberately changes the physics, some of these tests are expected to fail; the README tells them so.
 - Only `app.py` imports Streamlit, and `physics.py` imports nothing from the project.
 
 ## Architecture

@@ -20,9 +20,20 @@ PARAMS is a dictionary with the constants (picked in the app's sidebar):
     drag_coefficient = air-resistance shape factor (no units)
     air_density      = how thick the air is (kg/m^3)
     surface_friction = fraction of horizontal speed lost on each bounce
+
+OPTIONAL UPGRADES
+The starter model is gravity plus a simple bounce. Below step() there are
+three helper functions that make the model more realistic: air_drag(),
+buoyancy(), and bounce_restitution(). Right now they do nothing (they return
+zero or the plain restitution), so the results don't change. Fill one in to
+make the model better, then compare runs with and without it. Do one at a
+time, so you can see what each one changes.
 """
 
-import math  # ready for when you add drag (math.sqrt, math.pi)
+import math  # for the upgrades (math.sqrt, math.pi)
+
+# Extra constants for the upgrades. They aren't in the sidebar, so change them here.
+WIND_SPEED = 0.0  # m/s, positive = wind blowing to the right (used by air_drag)
 
 
 def step(state, params, dt):
@@ -39,13 +50,11 @@ def step(state, params, dt):
     ax = 0.0
     ay = -params["g"]
 
-    # TODO (your turn): air drag.
-    # Air pushes against the ball, opposite to the direction it is moving.
-    # The drag force is  F = 1/2 * air_density * drag_coefficient * area * speed^2
-    # where area = pi * radius^2 (the ball's "shadow" seen from the front).
-    # Turn that force into an acceleration (a = F / mass) and subtract it
-    # from ax and ay, split by direction (hint: vx / speed and vy / speed).
-    # Remember speed can be 0 -- don't divide by zero!
+    # Optional upgrades: each one adds a little extra acceleration (zero for now).
+    drag_ax, drag_ay = air_drag(vx, vy, params)
+    ax = ax + drag_ax
+    ay = ay + drag_ay
+    ay = ay + buoyancy(params)
 
     # --- Update velocity, then position (this is called the Euler method) ------
     # New velocity = old velocity + acceleration * time
@@ -59,11 +68,73 @@ def step(state, params, dt):
     # If the ball has gone into the floor while moving down, it bounces.
     if y < 0 and vy < 0:
         y = 0.0  # put it back on the floor
-        vy = -params["restitution"] * vy  # flip direction and lose some speed
+        e = bounce_restitution(-vy, params)  # how bouncy, for this impact speed
+        vy = -e * vy  # flip direction and lose some speed
         vx = vx * (1 - params["surface_friction"])  # friction slows the sideways motion
 
     # Hand back a NEW dictionary with the updated numbers.
     return {"x": x, "y": y, "vx": vx, "vy": vy}
+
+
+# =============================================================================
+# OPTIONAL UPGRADES. Each one does nothing until you fill it in.
+# =============================================================================
+
+
+def air_drag(vx, vy, params):
+    """
+    UPGRADE 1: air drag. Returns the extra acceleration (ax, ay) in m/s^2.
+
+    Air pushes against the ball, opposite to the direction it is moving.
+    The drag force is  F = 1/2 * air_density * drag_coefficient * area * speed^2
+    where area = pi * radius^2 (the ball's "shadow" seen from the front).
+    Turn that force into an acceleration (a = F / mass), then split it by
+    direction (hint: -a * vx / speed and -a * vy / speed).
+    Remember speed can be 0, so don't divide by zero!
+
+    Bonus: wind. Drag depends on how fast the ball moves THROUGH THE AIR.
+    With wind, use (vx - WIND_SPEED) in place of vx.
+
+    Try it: a ping-pong ball changes a lot, and a basketball hardly at all. Why?
+    """
+    return 0.0, 0.0  # TODO (your turn): no drag yet
+
+
+def buoyancy(params):
+    """
+    UPGRADE 2: buoyancy. Returns the extra upward acceleration in m/s^2.
+
+    Air pushes UP on anything sitting in it, just like water does on a boat
+    (Archimedes' principle). The upward force equals the weight of the air
+    the ball pushes aside:
+        F = air_density * volume * g,   where volume = 4/3 * pi * radius^3
+    Turn it into an acceleration (a = F / mass). It's positive, because it pushes up.
+
+    Try it: work out the force as a percentage of the ball's weight. Is this
+    worth including for a tennis ball? What about a ping-pong ball?
+    """
+    return 0.0  # TODO (your turn): no buoyancy yet
+
+
+def bounce_restitution(impact_speed, params):
+    """
+    UPGRADE 3: bounciness that depends on how hard the ball hits.
+
+    impact_speed is how fast the ball is moving down when it hits (m/s, always positive).
+    Returns the restitution to use for this bounce (0 to 1).
+
+    Real balls bounce a bit less when they hit harder, because they squash
+    more and lose more energy. Right now every bounce uses the same number.
+    Ideas:
+      - Measure it: drop a real ball from different heights, film the bounces,
+        and work out restitution for each drop height.
+      - A simple model: e = restitution - k * impact_speed, with a small k you
+        choose. Don't let it go below 0!
+
+    If you change this, predicted_bounce_heights() below won't match any more.
+    Can you explain why?
+    """
+    return params["restitution"]  # TODO (your turn): same bounciness every time
 
 
 def predicted_bounce_heights(params, initial_height, count):
@@ -81,4 +152,3 @@ def predicted_bounce_heights(params, initial_height, count):
     """
     e = params["restitution"]
     return [initial_height * e ** (2 * n) for n in range(1, count + 1)]
-

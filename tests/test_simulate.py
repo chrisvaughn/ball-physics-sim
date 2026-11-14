@@ -14,7 +14,8 @@ def earth_params(restitution=0.8, g=9.81):
 
 
 def test_make_params_combines_restitution():
-    p = make_params(PLANETS["Earth"], BALLS["Tennis ball"], SURFACES["Grass"])
+    grass = {"restitution_factor": 0.60, "surface_friction": 0.40}
+    p = make_params(PLANETS["Earth"], BALLS["Tennis ball"], grass)
     assert p["restitution"] == pytest.approx(0.45)
     assert p["g"] == 9.81
     assert set(p) == {"g", "mass", "radius", "restitution", "drag_coefficient", "air_density", "surface_friction"}
