@@ -57,8 +57,12 @@ The app calls `step(state, params, dt)` thousands of times. Each call gets:
 
 - `state`: the ball right now, as `x`, `y` (height of the bottom of the
   ball, metres), `vx`, `vy` (velocity, m/s)
-- `params`: the constants from the sidebar (`g`, `mass`, `radius`,
-  `restitution`, `drag_coefficient`, `air_density`, `surface_friction`)
+- `params`: the constants from the sidebar, read with a dot: `params.g`,
+  `params.mass`, `params.radius`, `params.restitution`,
+  `params.drag_coefficient`, `params.air_density`, `params.surface_friction`.
+  They're listed, with units, in the `Params` box near the top of
+  `physics.py`. To add your own constant, add a line there with a default
+  value (like `wind_speed: float = 0.0`)
 - `dt`: the tiny slice of time to move forward (seconds)
 
 It returns the ball's new `state`. The starter version has gravity and a

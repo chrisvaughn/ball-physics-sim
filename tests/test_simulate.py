@@ -1,5 +1,8 @@
+import dataclasses
+
 import pytest
 
+import physics
 from presets import BALLS, PLANETS, SURFACES
 from simulate import PhysicsError, find_bounce_peaks, make_params, run_simulation
 
@@ -8,17 +11,48 @@ COLUMNS = ["t", "x", "y", "vx", "vy", "speed", "kinetic_energy", "potential_ener
 
 def earth_params(restitution=0.8, g=9.81):
     p = make_params(PLANETS["Earth"], BALLS["Tennis ball"], SURFACES["Concrete"])
-    p["restitution"] = restitution
-    p["g"] = g
-    return p
+    return dataclasses.replace(p, restitution=restitution, g=g)
 
 
 def test_make_params_combines_restitution():
     grass = {"restitution_factor": 0.60, "surface_friction": 0.40}
     p = make_params(PLANETS["Earth"], BALLS["Tennis ball"], grass)
-    assert p["restitution"] == pytest.approx(0.45)
-    assert p["g"] == 9.81
-    assert set(p) == {"g", "mass", "radius", "restitution", "drag_coefficient", "air_density", "surface_friction"}
+    assert isinstance(p, physics.Params)
+    assert p.restitution == pytest.approx(0.45)
+    assert p.g == 9.81
+    assert {f.name for f in dataclasses.fields(p)} == {
+        "g",
+        "mass",
+        "radius",
+        "restitution",
+        "drag_coefficient",
+        "air_density",
+        "surface_friction",
+    }
+
+
+def test_params_cannot_be_changed_by_accident():
+    p = earth_params()
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        p.g = 0.0
+
+
+def test_missing_params_class_becomes_physics_error(monkeypatch):
+    monkeypatch.delattr(physics, "Params")
+    with pytest.raises(PhysicsError) as info:
+        make_params(PLANETS["Earth"], BALLS["Tennis ball"], SURFACES["Concrete"])
+    assert "Params" in info.value.message
+
+
+def test_params_field_without_default_becomes_physics_error(monkeypatch):
+    @dataclasses.dataclass(frozen=True)
+    class Extra(physics.Params):
+        wind_speed: float
+
+    monkeypatch.setattr(physics, "Params", Extra)
+    with pytest.raises(PhysicsError) as info:
+        make_params(PLANETS["Earth"], BALLS["Tennis ball"], SURFACES["Concrete"])
+    assert "wind_speed" in info.value.message
 
 
 def test_run_columns_and_first_row():
@@ -85,11 +119,11 @@ def test_nan_becomes_physics_error():
 
 def _clamping_step(state, params, dt):
     # A bouncing step that doesn't depend on the student's physics.py.
-    vy = state["vy"] - params["g"] * dt
+    vy = state["vy"] - params.g * dt
     y = state["y"] + vy * dt
     if y < 0 and vy < 0:
         y = 0.0
-        vy = -params["restitution"] * vy
+        vy = -params.restitution * vy
     return {"x": state["x"], "y": y, "vx": state["vx"], "vy": vy}
 
 
@@ -116,11 +150,11 @@ def test_wrong_signature_points_to_definition_not_a_line():
 
 
 def _reflecting_step(state, params, dt):
-    vy = state["vy"] - params["g"] * dt
+    vy = state["vy"] - params.g * dt
     y = state["y"] + vy * dt
     if y < 0 and vy < 0:
         y = -y  # reflect instead of clamping to 0
-        vy = -params["restitution"] * vy
+        vy = -params.restitution * vy
     return {"x": state["x"], "y": y, "vx": state["vx"], "vy": vy}
 
 
