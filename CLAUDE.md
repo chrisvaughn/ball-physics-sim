@@ -22,11 +22,11 @@ Python and dependencies are managed with uv only (no `requirements.txt`). The Py
 
 ## Ground rules
 
-- **`physics.py` belongs to the student.** Don't change its physics unless asked. In particular, `bounce` (returns 0, so the ball lands and stops) and the optional-upgrade helpers (`air_drag`, `buoyancy`, `bounce_restitution`) are deliberate no-op placeholders for the student to fill in. Don't implement them. When you do edit it, keep it beginner-readable: plain functions, no classes, no numpy, no imports beyond `math`, and comments explaining each step.
+- **`physics.py` belongs to the student.** Don't change its physics unless asked. In particular, `bounce` (returns 0, so the ball lands and stops) and the optional-upgrade helpers (`air_drag`, `buoyancy`, `bounce_restitution`) are deliberate no-op placeholders for the student to fill in. Don't implement them. When you do edit it, keep it beginner-readable: plain functions, no numpy, no imports beyond `math` and `dataclasses`, and comments explaining each step. The one class is `Params` (see below); don't add others.
 - `presets.py` deliberately has one entry per dict (Earth, Tennis ball, Concrete). Researching more values is part of the student's project, so don't add presets back, and don't write tests that pin the full list.
 - `tests/test_physics.py` pins the *starter* physics (gravity, a floor clamp, no bounce, and the upgrades as no-ops). Framework tests that need bouncing pass their own `step_fn` instead of relying on `physics.step`. When the student deliberately changes the physics, some of these tests are expected to fail; the README tells them so.
 - Only `app.py` imports Streamlit, and `physics.py` imports nothing from the project.
-- The framework files (`app.py`, `simulate.py`, `plots.py`) are fully type-hinted, and `ty` must pass. `physics.py` and `presets.py` are type-hinted too, using only built-in types (`dict`, `float`, `list[float]`, ...) and no imports or aliases, so a beginner can read them. `physics.py`'s header explains what the hints mean. Keep new student-facing code to that same simple style. `simulate.StepFn` is deliberately `Callable[..., object]`, because student code is untrusted and `_call_step` validates it.
+- The framework files (`app.py`, `simulate.py`, `plots.py`) are fully type-hinted, and `ty` must pass. `physics.py` and `presets.py` are type-hinted too, using only built-in types (`dict`, `float`, `list[float]`, ...) plus `physics.Params`, and no other imports or aliases, so a beginner can read them. `physics.py`'s header explains what the hints mean. Keep new student-facing code to that same simple style. `simulate.StepFn` is deliberately `Callable[..., object]`, because student code is untrusted and `_call_step` validates it.
 - `physics.py` keeps `import math  # noqa: F401` on purpose, for the student's upgrades.
 
 ## Architecture
@@ -37,7 +37,9 @@ Data flows one way: `app.py` → `simulate.py` → `physics.step()` → a pandas
 
 - `step(state, params, dt) -> dict` returns a new state dict with keys `x, y, vx, vy`, in SI units.
 - **`y` is the height of the bottom of the ball**, not its centre. `y = 0` means it is touching the floor.
-- `params` keys are `g, mass, radius, restitution, drag_coefficient, air_density, surface_friction`. `simulate.make_params` builds this dict from the planet, ball and surface presets. Effective restitution = ball restitution × the surface's `restitution_factor`.
+- `params` is a `physics.Params`, a frozen dataclass defined at the top of `physics.py` (the user chose to keep it in the student's file, so they can see every constant and its units). Fields: `g, mass, radius, restitution, drag_coefficient, air_density, surface_friction`. The student reads them as `params.g`, and may add fields; added fields need defaults because the sidebar doesn't supply them. `simulate.Params` is an alias for it.
+- `simulate.make_params` builds a `Params` from the planet, ball and surface preset dicts, looking up `physics.Params` at call time. A missing class or a field without a default becomes a `PhysicsError`. Effective restitution = ball restitution × the surface's `restitution_factor`.
+- `app.py` calls `make_params` inside `run()`, after the reload, never in the sidebar, so a Params change in `physics.py` applies to that same run. The sidebar passes raw preset/custom value dicts.
 - `predicted_bounce_heights(params, initial_height, count)` is optional. If it exists, the app's Bounces tab plots it against the simulation.
 
 ### Picking up the student's edits
@@ -70,7 +72,7 @@ A run can have 600k rows (dt 0.0001 s for 60 s).
 
 | Session state key | Holds |
 |---|---|
-| `current` | The latest run: label, df, params, csv, bounce peaks |
+| `current` | The latest run: label, df, params (a `Params`), csv, bounce peaks |
 | `kept` | A list of `(label, df)` used for the comparison overlays |
 | `run_count` | The counter for run numbers |
 | `custom` | The "Custom values" toggle |
@@ -85,4 +87,4 @@ A run can have 600k rows (dt 0.0001 s for 60 s).
 
 - UI tests use `streamlit.testing.v1.AppTest.from_file("../app.py")`. The path is relative to the test file.
 - `app.py` guards `main()` with `if __name__ == "__main__"` so that tests can import `run_label`. Streamlit runs scripts as `__main__`, so the guard doesn't stop the app.
-- To simulate broken student code, tests monkeypatch `importlib.reload` to a no-op and replace `physics.step`.
+- To simulate broken student code, tests monkeypatch `importlib.reload` to a no-op and replace `physics.step` (or `physics.Params`). Tests build params with `physics.Params(...)` or `dataclasses.replace`, never dict indexing.

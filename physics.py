@@ -12,14 +12,8 @@ The ball's STATE is a dictionary with four numbers:
     vx = horizontal velocity (m/s), positive = moving right
     vy = vertical velocity (m/s), positive = moving up
 
-PARAMS is a dictionary with the constants (picked in the app's sidebar):
-    g                = acceleration due to gravity (m/s^2)
-    mass             = mass of the ball (kg)
-    radius           = radius of the ball (m)
-    restitution      = bounciness: fraction of vertical speed kept after a bounce
-    drag_coefficient = air-resistance shape factor (no units)
-    air_density      = how thick the air is (kg/m^3)
-    surface_friction = fraction of horizontal speed lost on each bounce
+PARAMS holds the constants picked in the app's sidebar. It's a Params
+(defined just below), so you read a value with a dot: params.g, params.mass.
 
 TYPE HINTS
 The bits after the colons, like  dt: float  and  -> dict, are "type hints".
@@ -29,6 +23,7 @@ They say what kind of value goes in and what comes back:
     dict  = a dictionary, like the state above
     tuple[float, float] = two numbers together, like  return 0.0, 0.0
     list[float] = a list of numbers
+    Params = the box of constants defined below (params.g, params.mass, ...)
 Python doesn't stop you if they're wrong, but VS Code uses them to show you
 what each function needs, and the type checker uses them to warn you about
 mistakes (like forgetting to return something).
@@ -47,12 +42,31 @@ time, so you can see what each one changes.
 """
 
 import math  # noqa: F401 -- for the upgrades (math.sqrt, math.pi)
+from dataclasses import dataclass
+
+
+# Params is a labelled box of constants. @dataclass writes the boring setup code
+# for us, and frozen=True means nothing can change a value by accident once the
+# run starts (trying  params.g = 5  gives an error).
+@dataclass(frozen=True)
+class Params:
+    g: float  # acceleration due to gravity (m/s^2)
+    mass: float  # mass of the ball (kg)
+    radius: float  # radius of the ball (m)
+    restitution: float  # bounciness: fraction of vertical speed kept after a bounce
+    drag_coefficient: float  # air-resistance shape factor (no units)
+    air_density: float  # how thick the air is (kg/m^3)
+    surface_friction: float  # fraction of horizontal speed lost on each bounce
+    # Want another constant? Add it here WITH a default value, like
+    #     wind_speed: float = 0.0
+    # (the sidebar doesn't know about it, so the default is what gets used).
+
 
 # Extra constants for the upgrades. They aren't in the sidebar, so change them here.
 WIND_SPEED: float = 0.0  # m/s, positive = wind blowing to the right (used by air_drag)
 
 
-def step(state: dict, params: dict, dt: float) -> dict:
+def step(state: dict, params: Params, dt: float) -> dict:
     """Move the ball forward by a small time dt (seconds). Returns the new state."""
 
     # Unpack the current state so the equations below are easier to read.
@@ -64,7 +78,7 @@ def step(state: dict, params: dict, dt: float) -> dict:
     # --- Forces -> acceleration ----------------------------------------------
     # Gravity pulls down, so the vertical acceleration is -g.
     ax = 0.0
-    ay = -params["g"]
+    ay = -params.g
 
     # Optional upgrades: each one adds a little extra acceleration (zero for now).
     drag_ax, drag_ay = air_drag(vx, vy, params)
@@ -86,13 +100,13 @@ def step(state: dict, params: dict, dt: float) -> dict:
         y = 0.0  # put it back on the floor
         # -vy is how fast it was moving down. bounce() says how fast it goes back up.
         vy = bounce(-vy, params)
-        vx = vx * (1 - params["surface_friction"])  # friction slows the sideways motion
+        vx = vx * (1 - params.surface_friction)  # friction slows the sideways motion
 
     # Hand back a NEW dictionary with the updated numbers.
     return {"x": x, "y": y, "vx": vx, "vy": vy}
 
 
-def bounce(impact_speed: float, params: dict) -> float:
+def bounce(impact_speed: float, params: Params) -> float:
     """
     YOUR FIRST JOB: make the ball bounce.
 
@@ -102,7 +116,7 @@ def bounce(impact_speed: float, params: dict) -> float:
 
     Right now it returns 0, so the ball just stops when it hits the floor.
     A real ball bounces back up, but slower than it came down, because some
-    energy is lost in the squash. params["restitution"] tells you what
+    energy is lost in the squash. params.restitution tells you what
     fraction of the speed the ball keeps.
 
     Check it: if you drop a ball from 1 m, how high should it go after the
@@ -116,7 +130,7 @@ def bounce(impact_speed: float, params: dict) -> float:
 # =============================================================================
 
 
-def air_drag(vx: float, vy: float, params: dict) -> tuple[float, float]:
+def air_drag(vx: float, vy: float, params: Params) -> tuple[float, float]:
     """
     UPGRADE 1: air drag. Returns the extra acceleration (ax, ay) in m/s^2.
 
@@ -135,7 +149,7 @@ def air_drag(vx: float, vy: float, params: dict) -> tuple[float, float]:
     return 0.0, 0.0  # TODO (your turn): no drag yet
 
 
-def buoyancy(params: dict) -> float:
+def buoyancy(params: Params) -> float:
     """
     UPGRADE 2: buoyancy. Returns the extra upward acceleration in m/s^2.
 
@@ -151,7 +165,7 @@ def buoyancy(params: dict) -> float:
     return 0.0  # TODO (your turn): no buoyancy yet
 
 
-def bounce_restitution(impact_speed: float, params: dict) -> float:
+def bounce_restitution(impact_speed: float, params: Params) -> float:
     """
     UPGRADE 3: bounciness that depends on how hard the ball hits.
 
@@ -159,7 +173,7 @@ def bounce_restitution(impact_speed: float, params: dict) -> float:
     Returns the restitution to use for this bounce (0 to 1).
 
     Do this one after bounce() works. Then, in bounce(), use
-    bounce_restitution(impact_speed, params) in place of params["restitution"].
+    bounce_restitution(impact_speed, params) in place of params.restitution.
 
     Real balls bounce a bit less when they hit harder, because they squash
     more and lose more energy. Right now every bounce uses the same number.
@@ -172,10 +186,10 @@ def bounce_restitution(impact_speed: float, params: dict) -> float:
     If you change this, predicted_bounce_heights() below won't match any more.
     Can you explain why?
     """
-    return params["restitution"]  # TODO (your turn): same bounciness every time
+    return params.restitution  # TODO (your turn): same bounciness every time
 
 
-def predicted_bounce_heights(params: dict, initial_height: float, count: int) -> list[float]:
+def predicted_bounce_heights(params: Params, initial_height: float, count: int) -> list[float]:
     """
     YOUR THEORY: how high should the ball go after each bounce?
 
@@ -186,5 +200,5 @@ def predicted_bounce_heights(params: dict, initial_height: float, count: int) ->
     Once your ball bounces, can you explain where this formula comes from?
     (Hint: h = v^2 / 2g links the height to the speed.)
     """
-    e = params["restitution"]
+    e = params.restitution
     return [initial_height * e ** (2 * n) for n in range(1, count + 1)]

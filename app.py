@@ -60,7 +60,7 @@ def run_label(
     """
     ball, surface, planet = names
     return (
-        f"Run {run_number}: {ball} / {surface} / {planet} — g={params['g']:g}, e={params['restitution']:.3g}, "
+        f"Run {run_number}: {ball} / {surface} / {planet} — g={params.g:g}, e={params.restitution:.3g}, "
         f"h={drop_height:g} m, vx={horizontal_speed:g} m/s, dt={dt:g}"
     )
 
@@ -107,7 +107,7 @@ def custom_inputs(chosen: dict[str, str]) -> dict[str, dict[str, float]]:
     return values
 
 
-def sidebar() -> tuple[simulate.Params, Names, float, float, float, float]:
+def sidebar() -> tuple[dict[str, dict[str, float]], Names, float, float, float, float]:
     custom = st.session_state.get("custom", False)  # the toggle sits below the dropdowns
 
     st.sidebar.subheader("Presets")
@@ -141,11 +141,11 @@ def sidebar() -> tuple[simulate.Params, Names, float, float, float, float]:
         duration = st.number_input("Duration (s)", min_value=0.1, max_value=60.0, value=10.0, step=1.0)
         dt = st.number_input("Time step (s)", min_value=0.0001, max_value=0.05, value=0.001, step=0.0001, format="%.4f")
 
-    params = simulate.make_params(values["planet"], values["ball"], values["surface"])
-    return params, (names["ball"], names["surface"], names["planet"]), drop, vx, duration, dt
+    # Params are built in run(), after physics.py is reloaded, so a newly added constant is picked up.
+    return values, (names["ball"], names["surface"], names["planet"]), drop, vx, duration, dt
 
 
-def run(params: simulate.Params, names: Names, drop: float, vx: float, duration: float, dt: float) -> None:
+def run(values: dict[str, dict[str, float]], names: Names, drop: float, vx: float, duration: float, dt: float) -> None:
     """Run the simulation and store the result, or show a friendly error."""
     st.session_state.pop("current", None)  # never leave an old run on screen under a new error
     try:
@@ -158,6 +158,7 @@ def run(params: simulate.Params, names: Names, drop: float, vx: float, duration:
         return
 
     try:
+        params = simulate.make_params(values["planet"], values["ball"], values["surface"])
         with st.spinner("Simulating..."):
             df = simulate.run_simulation(params, drop, vx, dt=dt, duration=duration)
     except simulate.PhysicsError as err:
@@ -196,7 +197,7 @@ def results() -> None:
     st.subheader(current["label"])
     st.caption(f"Simulated {df['t'].iloc[-1]:.2f} s in {len(df) - 1:,} steps.")
     st.plotly_chart(
-        plots.animation_figure(df, params["radius"]),
+        plots.animation_figure(df, params.radius),
         width="stretch",
         alt="Animation of the ball bouncing, with play controls and a time slider",
     )
@@ -251,14 +252,14 @@ def main() -> None:
     st.session_state.setdefault("kept", [])
     st.session_state.setdefault("run_count", 0)
 
-    params, names, drop, vx, duration, dt = sidebar()
-    if params["restitution"] > 1:
+    values, names, drop, vx, duration, dt = sidebar()
+    if values["ball"]["restitution"] * values["surface"]["restitution_factor"] > 1:
         st.warning(
             "The ball would gain energy on every bounce — that can't happen with a real ball.",
             title="Restitution is above 1",
         )
     if st.sidebar.button("Run", type="primary", icon=":material/play_arrow:", width="stretch"):
-        run(params, names, drop, vx, duration, dt)
+        run(values, names, drop, vx, duration, dt)
     results()
 
 
