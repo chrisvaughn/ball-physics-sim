@@ -2,17 +2,17 @@ import math
 
 import pytest
 
-from physics import predicted_bounce_heights, step
+from physics import Params, predicted_bounce_heights, step
 
-P = {
-    "g": 9.81,
-    "mass": 0.058,
-    "radius": 0.0335,
-    "restitution": 0.8,
-    "drag_coefficient": 0.55,
-    "air_density": 1.225,
-    "surface_friction": 0.1,
-}
+P = Params(
+    g=9.81,
+    mass=0.058,
+    radius=0.0335,
+    restitution=0.8,
+    drag_coefficient=0.55,
+    air_density=1.225,
+    surface_friction=0.1,
+)
 
 
 def test_free_fall_one_step():

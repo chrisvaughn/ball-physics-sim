@@ -9,7 +9,9 @@ NAMES = ("Tennis ball", "Grass", "Earth")
 
 
 def _params(e):
-    return {"g": 9.81, "restitution": e}
+    return physics.Params(
+        g=9.81, mass=0.058, radius=0.0335, restitution=e, drag_coefficient=0.55, air_density=1.225, surface_friction=0.1
+    )
 
 
 def test_run_label_differs_on_custom_values():
@@ -176,7 +178,7 @@ def test_custom_values_are_tagged_and_kept_while_hidden():
     _custom(at, on=False)  # back to plain presets...
     _click_run(at)
     assert "(custom)" not in at.session_state["current"]["label"]
-    assert at.session_state["current"]["params"]["mass"] == 0.058
+    assert at.session_state["current"]["params"].mass == 0.058
 
     _custom(at)  # ...and the edit is still there when the toggle comes back on
     assert at.number_input(key="ball_Tennis ball_mass").value == 0.1
@@ -190,3 +192,43 @@ def test_reset_to_presets():
     next(b for b in at.button if b.label == "Reset to presets").click()
     at.run()
     assert at.number_input(key="ball_Tennis ball_mass").value == 0.058
+
+
+def test_new_params_field_is_picked_up_on_run(monkeypatch):
+    # The student adds a constant (with a default) to Params and uses it in step().
+    import dataclasses
+
+    original_step = physics.step
+
+    @dataclasses.dataclass(frozen=True)
+    class Extended(physics.Params):
+        wind_speed: float = 0.0
+
+    def step_using_new_field(state, params, dt):
+        assert params.wind_speed == 0.0
+        return original_step(state, params, dt)
+
+    def reload_with_new_field(module):
+        monkeypatch.setattr(physics, "Params", Extended)
+        monkeypatch.setattr(physics, "step", step_using_new_field)
+        return module
+
+    monkeypatch.setattr(importlib, "reload", reload_with_new_field)
+    at = _app()
+    _click_run(at)
+    assert not at.exception
+    assert not at.error
+    assert len(at.tabs) == 4
+
+
+def test_broken_params_class_shows_friendly_error(monkeypatch):
+    def reload_without_params(module):
+        monkeypatch.delattr(physics, "Params")
+        return module
+
+    monkeypatch.setattr(importlib, "reload", reload_without_params)
+    at = _app()
+    _click_run(at)
+    assert not at.exception
+    assert len(at.error) == 1
+    assert "Params" in at.error[0].value

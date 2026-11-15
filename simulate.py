@@ -12,9 +12,10 @@ import pandas as pd
 
 import physics
 
-# The ball's state (x, y, vx, vy) and the physics constants are plain dicts of numbers.
+# The ball's state (x, y, vx, vy) is a plain dict of numbers. The constants are physics.Params,
+# a frozen dataclass the student can see (and extend) in their own file.
 State = dict[str, float]
-Params = dict[str, float]
+Params = physics.Params
 # step() is student code: it may take the wrong arguments or return anything, so _call_step checks it.
 StepFn = Callable[..., object]
 
@@ -38,16 +39,25 @@ class PhysicsError(Exception):
 
 
 def make_params(planet: dict[str, float], ball: dict[str, float], surface: dict[str, float]) -> Params:
-    """Combine the planet, ball, and surface constants into the params dict for physics.step()."""
-    return {
-        "g": planet["g"],
-        "air_density": planet["air_density"],
-        "mass": ball["mass"],
-        "radius": ball["radius"],
-        "drag_coefficient": ball["drag_coefficient"],
-        "restitution": ball["restitution"] * surface["restitution_factor"],
-        "surface_friction": surface["surface_friction"],
-    }
+    """Combine the planet, ball, and surface constants into the Params for physics.step()."""
+    params_class = getattr(physics, "Params", None)  # looked up now, so a reloaded physics module is used
+    if not isinstance(params_class, type):
+        raise PhysicsError("physics.py needs the Params class (the box of constants near the top of the file).")
+    try:
+        return params_class(
+            g=planet["g"],
+            air_density=planet["air_density"],
+            mass=ball["mass"],
+            radius=ball["radius"],
+            drag_coefficient=ball["drag_coefficient"],
+            restitution=ball["restitution"] * surface["restitution_factor"],
+            surface_friction=surface["surface_friction"],
+        )
+    except TypeError as exc:
+        raise PhysicsError(
+            f"The Params class in physics.py doesn't match what the app gives it: {exc}. "
+            "Any constant you add to Params needs a default value, like  wind_speed: float = 0.0"
+        ) from exc
 
 
 SIGNATURE_HINT = "It must be defined as:  def step(state, params, dt):"
@@ -111,7 +121,7 @@ def run_simulation(
         if not callable(step_fn):
             raise PhysicsError(f"physics.py needs a function called step. {SIGNATURE_HINT}")
 
-    m, g = params["mass"], params["g"]
+    m, g = params.mass, params.g
     state = {"x": 0.0, "y": float(drop_height), "vx": float(horizontal_speed), "vy": 0.0}
     rows: dict[str, list[float]] = {c: [] for c in COLUMNS}
 
