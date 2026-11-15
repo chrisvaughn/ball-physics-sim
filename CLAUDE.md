@@ -65,7 +65,7 @@ All problems in student code reach the UI as `simulate.PhysicsError(message, lin
 A run can have 600k rows (dt 0.0001 s for 60 s).
 
 - Every figure goes through `plots.downsample` (at most 2000 points per line).
-- The animation is capped at 300 frames.
+- The animation is capped at 300 frames. The ball is drawn at its true size: a filled 48-point outline (`plots._ball_outline`, rounded to 0.1 mm) on axes locked to equal scale (`scaleanchor="x"`), so a large ball visibly touches the floor. The floor line uses `xref="paper"` because Plotly may widen the x-range to keep the aspect ratio.
 - The CSV is built once in `run()` and stored in session state. Don't call `to_csv` during rendering, because Streamlit reruns the whole script on every widget change.
 
 ### Streamlit state
