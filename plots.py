@@ -86,6 +86,18 @@ def bounce_figure(simulated: list[float], predicted: list[float] | None = None) 
     return fig
 
 
+BALL_OUTLINE_POINTS = 48  # points around the ball's edge
+
+
+def _ball_outline(cx: float, cy: float, radius: float) -> dict[str, list[float]]:
+    """x and y points around a circle of the given radius (in metres), so the ball is drawn at its true size."""
+    angles = np.linspace(0.0, 2 * math.pi, BALL_OUTLINE_POINTS + 1)  # +1 closes the loop
+    # Rounded to 0.1 mm: invisible on screen, and it keeps the animation data small.
+    xs = np.round(cx + radius * np.cos(angles), 4)
+    ys = np.round(cy + radius * np.sin(angles), 4)
+    return {"x": xs.tolist(), "y": ys.tolist()}
+
+
 def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
     """The ball's flight as a playable animation, at roughly real-time speed."""
     t = df["t"].to_numpy()
@@ -98,16 +110,17 @@ def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
     idx = np.unique(np.clip(np.searchsorted(t, frame_times), 0, len(t) - 1))  # unique: big time steps can repeat a row
     frame_ms = 1000 * duration / len(idx) if duration > 0 else 100
 
-    # Fixed axes, so the view doesn't jump around during playback.
-    x_lo, x_hi = float(x.min()), float(x.max())
+    # Fixed axes, so the view doesn't jump around during playback. They leave room for the
+    # whole ball (one radius either side of its centre), so even a huge ball fits.
+    x_lo, x_hi = float(x.min()) - radius, float(x.max()) + radius
     if x_hi - x_lo < 1.0:
         mid = (x_lo + x_hi) / 2
         x_lo, x_hi = mid - 0.5, mid + 0.5
     x_pad = 0.05 * (x_hi - x_lo)
-    y_hi = max(float(y_center.max()) * 1.1, 0.1)
+    y_hi = max((float(y_center.max()) + radius) * 1.1, 0.1)
 
     path = downsample(df)
-    ball_style = dict(size=18, color="#e4572e", line=dict(width=1, color="#333"))
+    ball_style = dict(fill="toself", fillcolor="#e4572e", line=dict(width=1, color="#333"), hoverinfo="skip")
 
     fig = go.Figure(
         data=[
@@ -119,11 +132,11 @@ def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
                 name="Path",
                 hoverinfo="skip",
             ),
-            go.Scatter(x=[x[0]], y=[y_center[0]], mode="markers", marker=ball_style, name="Ball"),
+            go.Scatter(**_ball_outline(x[0], y_center[0], radius), mode="lines", **ball_style, name="Ball"),
         ],
         frames=[
             go.Frame(
-                data=[go.Scatter(x=[x[i]], y=[y_center[i]], mode="markers", marker=ball_style)],
+                data=[go.Scatter(**_ball_outline(x[i], y_center[i], radius), mode="lines", **ball_style)],
                 traces=[1],
                 name=f"{t[i]:.2f}",
             )
@@ -134,8 +147,11 @@ def animation_figure(df: pd.DataFrame, radius: float) -> go.Figure:
     play_args = dict(frame=dict(duration=frame_ms, redraw=False), transition=dict(duration=0), fromcurrent=True)
     fig.update_layout(
         xaxis=dict(range=[x_lo - x_pad, x_hi + x_pad], title="Distance (m)"),
-        yaxis=dict(range=[0, y_hi], title="Height (m)"),
-        shapes=[dict(type="line", x0=x_lo - x_pad, x1=x_hi + x_pad, y0=0, y1=0, line=dict(color="#555", width=3))],
+        # Same scale on both axes (1 m across = 1 m up), so the ball is a circle at its true size.
+        # Plotly widens one axis's range if needed to keep that ratio.
+        yaxis=dict(range=[0, y_hi], title="Height (m)", scaleanchor="x", scaleratio=1),
+        # The floor spans the whole plot width (xref="paper"), however Plotly widens the x-axis.
+        shapes=[dict(type="line", xref="paper", x0=0, x1=1, y0=0, y1=0, line=dict(color="#555", width=3))],
         showlegend=False,
         margin=dict(t=30),
         updatemenus=[
