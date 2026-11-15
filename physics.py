@@ -122,7 +122,8 @@ def bounce(impact_speed: float, params: Params) -> float:
     Check it: if you drop a ball from 1 m, how high should it go after the
     first bounce? Does the Height tab agree?
     """
-    return 0.0  # TODO (your turn): no bounce yet, the ball just stops
+    return impact_speed * params.restitution
+    #return 0.0  # TODO (your turn): no bounce yet, the ball just stops
 
 
 # =============================================================================
@@ -146,7 +147,14 @@ def air_drag(vx: float, vy: float, params: Params) -> tuple[float, float]:
 
     Try it: a ping-pong ball changes a lot, and a basketball hardly at all. Why?
     """
-    return 0.0, 0.0  # TODO (your turn): no drag yet
+    if (math.sqrt((vx**2 + vy**2)) != 0):
+        area = math.pi * params.radius**2
+        drag_force = 1/2 * params.air_density * params.drag_coefficient * area * (vx**2 + vy**2)
+        a = drag_force / params.mass
+        return (-a * vx / math.sqrt((vx**2 + vy**2))), (-a * vy / math.sqrt((vx**2 + vy**2)))
+    else:
+        return 0.0, 0.0
+    #return 0.0, 0.0  # TODO (your turn): no drag yet
 
 
 def buoyancy(params: Params) -> float:
@@ -162,7 +170,10 @@ def buoyancy(params: Params) -> float:
     Try it: work out the force as a percentage of the ball's weight. Is this
     worth including for a tennis ball? What about a ping-pong ball?
     """
-    return 0.0  # TODO (your turn): no buoyancy yet
+    volume = 4/3 * math.pi * params.radius**3
+    buoyancy_force = params.air_density * volume * params.g
+    return buoyancy_force / params.mass
+    #return 0.0  # TODO (your turn): no buoyancy yet
 
 
 def bounce_restitution(impact_speed: float, params: Params) -> float:

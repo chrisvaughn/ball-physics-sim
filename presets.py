@@ -21,6 +21,7 @@ All units are SI: metres (m), kilograms (kg), seconds (s).
 #   air_density = how thick the air is (kg/m^3). 0 means no air at all.
 PLANETS: dict[str, dict[str, float]] = {
     "Earth": {"g": 9.81, "air_density": 1.225},
+    "SMARS": {"g": -0.1, "air_density": 20},
 }
 
 # What kind of ball?
@@ -31,6 +32,7 @@ PLANETS: dict[str, dict[str, float]] = {
 #   drag_coefficient = how "un-streamlined" the ball is for air resistance (no units)
 BALLS: dict[str, dict[str, float]] = {
     "Tennis ball": {"mass": 0.058, "radius": 0.0335, "restitution": 0.75, "drag_coefficient": 0.55},
+    "Nori Ball": {"mass": 0.058, "radius": 2, "restitution": 0.75, "drag_coefficient": 0.55},
 }
 
 # What is the ball bouncing on?
