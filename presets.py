@@ -22,6 +22,10 @@ All units are SI: metres (m), kilograms (kg), seconds (s).
 PLANETS: dict[str, dict[str, float]] = {
     "Earth": {"g": 9.81, "air_density": 1.225},
     "SMARS": {"g": -0.1, "air_density": 20},
+
+
+
+    "Singularity": {"g": 150000000000000000000, "air_density": 0},
 }
 
 # What kind of ball?
@@ -32,7 +36,7 @@ PLANETS: dict[str, dict[str, float]] = {
 #   drag_coefficient = how "un-streamlined" the ball is for air resistance (no units)
 BALLS: dict[str, dict[str, float]] = {
     "Tennis ball": {"mass": 0.058, "radius": 0.0335, "restitution": 0.75, "drag_coefficient": 0.55},
-    "Nori Ball": {"mass": 0.058, "radius": 2, "restitution": 0.75, "drag_coefficient": 0.55},
+    "Nori Ball": {"mass": 1, "radius": -2, "restitution": 0.75, "drag_coefficient": 0.55},
 }
 
 # What is the ball bouncing on?
@@ -41,4 +45,8 @@ BALLS: dict[str, dict[str, float]] = {
 #   surface_friction   = fraction of sideways speed lost on each bounce (0 to 1)
 SURFACES: dict[str, dict[str, float]] = {
     "Concrete": {"restitution_factor": 1.00, "surface_friction": 0.10},
+    
+    
+    
+    "Black Hole": {"restitution_factor": 0.00, "surface_friction": 0.00},
 }
