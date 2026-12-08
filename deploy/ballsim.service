@@ -1,0 +1,19 @@
+# systemd unit for the bouncing ball simulator. See DEPLOY.md.
+# Replace YOURUSER with the account that cloned the repo, then:
+#   sudo cp deploy/ballsim.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now ballsim
+
+[Unit]
+Description=Bouncing ball simulator (Streamlit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOURUSER
+WorkingDirectory=/home/YOURUSER/ball-physics-sim
+ExecStart=/home/YOURUSER/.local/bin/uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
