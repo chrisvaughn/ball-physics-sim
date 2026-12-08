@@ -197,6 +197,7 @@ def bounce_restitution(impact_speed: float, params: Params) -> float:
     If you change this, predicted_bounce_heights() below won't match any more.
     Can you explain why?
     """
+    #I did not choose to model this
     return params.restitution  # TODO (your turn): same bounciness every time
 
 

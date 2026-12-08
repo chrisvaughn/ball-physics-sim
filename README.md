@@ -106,3 +106,8 @@ physics on purpose, some tests may fail, which is expected.
 | `plots.py` | Draws the graphs and the animation |
 | `app.py` | The app's screen |
 | `docs/` | How this project was designed and planned |
+
+
+## Test and Hypothesis
+
+I am testing how much of a difference in accuracy my simulation of a ball bouncing that includes air drag and buoyancy is to a simulation? that only includes bouncing compared to a real ball bouncing. My hypothesis is that on the third bounce, there will be a slight but measurable increase in accuracy when air drag and buoyancy is included.

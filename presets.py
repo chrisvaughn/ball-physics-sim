@@ -21,10 +21,10 @@ All units are SI: metres (m), kilograms (kg), seconds (s).
 #   air_density = how thick the air is (kg/m^3). 0 means no air at all.
 PLANETS: dict[str, dict[str, float]] = {
     "Earth": {"g": 9.81, "air_density": 1.225},
+
+
+
     "SMARS": {"g": -0.1, "air_density": 20},
-
-
-
     "Singularity": {"g": 150000000000000000000, "air_density": 0},
 }
 
@@ -35,6 +35,12 @@ PLANETS: dict[str, dict[str, float]] = {
 #                      on a perfectly hard floor (0 = no bounce, 1 = perfect bounce)
 #   drag_coefficient = how "un-streamlined" the ball is for air resistance (no units)
 BALLS: dict[str, dict[str, float]] = {
+    "Basketball (Test #1)": {"mass": 0.612, "radius": 0.118, "restitution": 0.80, "drag_coefficient": 0.54},
+    "Kickball/Playground Ball (Test #2)": {"mass": 0.490, "radius": 0.130, "restitution": 0.75, "drag_coefficient": 0.47},
+    "KONG Dog Tennis Ball (Test #3)": {"mass": 0.053, "radius": 0.031, "restitution": 0.65, "drag_coefficient": 0.55},
+    "Golf Ball (Test #4)": {"mass": 0.037, "radius": 0.021, "restitution": 0.80, "drag_coefficient": 0.50},
+    "Ping-Pong Ball (Test #5)": {"mass": 0.002, "radius": 0.019, "restitution": 0.85, "drag_coefficient": 0.50},
+
     "Tennis ball": {"mass": 0.058, "radius": 0.0335, "restitution": 0.75, "drag_coefficient": 0.55},
     "Nori Ball": {"mass": 1, "radius": -2, "restitution": 0.75, "drag_coefficient": 0.55},
 }
